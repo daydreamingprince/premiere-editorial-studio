@@ -12,6 +12,8 @@ from .brief import default_brief, load_brief, load_profile, save_brief
 from .errors import StudioError, ValidationError
 from .inventory import inspect_project
 from .lessons import append_lesson, list_lessons
+from .review import ReviewStore
+from .server import create_server
 from .workspace import Workspace, doctor
 
 
@@ -51,6 +53,35 @@ def _parser() -> argparse.ArgumentParser:
     p_list = lesson_sub.add_parser("list", help="List lessons, optionally by status")
     p_list.add_argument("--status", default=None)
     _add_json_flag(p_list)
+    p_review = sub.add_parser("review", help="Local anchored review workbench and versioned feedback")
+    review_sub = p_review.add_subparsers(dest="review_command", required=True, metavar="action")
+    p_publish = review_sub.add_parser("publish", help="Publish a review video and timeline manifest as a new version")
+    p_publish.add_argument("project")
+    p_publish.add_argument("--version", type=int, required=True)
+    p_publish.add_argument("--video", required=True, type=Path)
+    p_publish.add_argument("--manifest", required=True, type=Path)
+    _add_json_flag(p_publish)
+    p_serve = review_sub.add_parser("serve", help="Serve a local, loopback-only review room")
+    p_serve.add_argument("project")
+    p_serve.add_argument("--version", type=int, default=None)
+    p_serve.add_argument("--port", type=int, default=8765)
+    p_serve.add_argument("--host", default="127.0.0.1")
+    p_comments = review_sub.add_parser("comments", help="Read anchored comments for the next editing pass")
+    p_comments.add_argument("project")
+    p_comments.add_argument("--version", type=int, default=None)
+    p_comments.add_argument("--open", action="store_true", help="Only status=open")
+    p_comments.add_argument("--json", action="store_true", dest="as_json")
+    p_reply = review_sub.add_parser("reply", help="Post an editor reply under a user thread")
+    p_reply.add_argument("project")
+    p_reply.add_argument("--id", required=True, dest="comment_id")
+    p_reply.add_argument("--text", required=True)
+    _add_json_flag(p_reply)
+    p_resolve = review_sub.add_parser("resolve", help="Resolve a user thread with a note")
+    p_resolve.add_argument("project")
+    p_resolve.add_argument("--id", required=True, dest="comment_id")
+    p_resolve.add_argument("--note", default=None)
+    p_resolve.add_argument("--wontfix", action="store_true")
+    _add_json_flag(p_resolve)
     return parser
 
 
@@ -167,6 +198,69 @@ def _run_lesson(ws: Workspace, args: argparse.Namespace) -> int:
     return 0
 
 
+def _print_comments(rows: list[dict]) -> None:
+    if not rows:
+        print("No comments match.")
+        return
+    for row in rows:
+        anchor = row.get("anchor", {})
+        kind = anchor.get("kind", "general")
+        label = anchor.get("label") or anchor.get("target_id") or ""
+        span = f"{anchor.get('start', 0):.2f}s"
+        if anchor.get("end") is not None and anchor.get("end") != anchor.get("start"):
+            span += f"–{anchor['end']:.2f}s"
+        prefix = "  ↳ " if row.get("parent_id") else ""
+        flags = f" [{row['status']}]" if row.get("parent_id") is None else ""
+        outdated = " (from an older version)" if row.get("outdated") else ""
+        print(f"{prefix}{row['id']} · {row['author']} · v{row['version']} · {kind} {label} @ {span}{flags}{outdated}")
+        print(f"      {row['body']}")
+        if row.get("resolution_note"):
+            print(f"      Resolution: {row['resolution_note']}")
+
+
+def _run_review(ws: Workspace, args: argparse.Namespace) -> int:
+    store = ReviewStore(ws, args.project)
+    if args.review_command == "publish":
+        try:
+            manifest = json.loads(args.manifest.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            raise ValidationError(f"Could not read review manifest: {exc}") from exc
+        published = store.publish_version(args.version, args.video, manifest)
+        if args.as_json:
+            print(json.dumps(published, ensure_ascii=False, indent=2))
+        else:
+            print(f"Published review v{args.version:03d} for '{args.project}' ({len(published['cuts'])} cuts, {len(published['effects'])} effects).")
+        return 0
+    if args.review_command == "serve":
+        server, url = create_server(ws, args.project, host=args.host, port=args.port, version=args.version)
+        print(f"Review preview ready: {url}", flush=True)
+        print("Local only. Press Ctrl-C to stop.", flush=True)
+        try:
+            server.serve_forever(poll_interval=0.25)
+        except KeyboardInterrupt:
+            pass
+        finally:
+            server.server_close()
+        return 0
+    if args.review_command == "comments":
+        rows = store.list_comments(version=args.version, status="open" if args.open else None, include_outdated=True)
+        if args.as_json:
+            print(json.dumps(rows, ensure_ascii=False, indent=2))
+        else:
+            _print_comments(rows)
+        return 0
+    if args.review_command == "reply":
+        parent = store.get_comment(args.comment_id)
+        reply = store.add_comment(int(parent["version"]), "editor", args.text, parent_id=args.comment_id)
+        print(json.dumps(reply, ensure_ascii=False, indent=2)) if args.as_json else print(f"Posted editor reply {reply['id']} under {args.comment_id}")
+        return 0
+    if args.review_command == "resolve":
+        row = store.resolve_comment(args.comment_id, note=args.note, status="wontfix" if args.wontfix else "resolved")
+        print(json.dumps(row, ensure_ascii=False, indent=2)) if args.as_json else print(f"Marked {args.comment_id} as {row['status']}.")
+        return 0
+    raise ValidationError("Unknown review action.")
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = _parser()
     try:
@@ -191,6 +285,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _run_brief(ws, args)
         if args.command == "lesson":
             return _run_lesson(ws, args)
+        if args.command == "review":
+            return _run_review(ws, args)
         parser.error(f"Unknown command: {args.command}")
     except StudioError as exc:
         print(f"studio: {exc}", file=sys.stderr)

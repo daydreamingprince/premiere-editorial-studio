@@ -62,7 +62,36 @@ class CliTests(unittest.TestCase):
             self.assertEqual(self.invoke(["--root", d, "brief", "demo", "--init"])[0], 0)
             self.assertEqual(before, Path(d, ".studio", "projects", "demo", "brief.json").read_text(encoding="utf-8"))
 
+    def test_review_publish_list_reply_resolve_roundtrip(self) -> None:
+        from tests.test_review_store import manifest
+        from studio.workspace import Workspace
+        from studio.review import ReviewStore
+        with tempfile.TemporaryDirectory() as d:
+            video = Path(d, "v.mp4")
+            video.write_bytes(b"review-video-bytes")
+            man = Path(d, "manifest.json")
+            man.write_text(json.dumps(manifest()), encoding="utf-8")
+            args = ["--root", d, "review", "publish", "demo", "--version", "1", "--video", str(video), "--manifest", str(man), "--json"]
+            code, out, err = self.invoke(args)
+            self.assertEqual(code, 0, err)
+            self.assertEqual(json.loads(out)["version"], 1)
+            store = ReviewStore(Workspace(Path(d)), "demo")
+            parent = store.add_comment(1, "user", "Tighten the hook.", {"kind": "cut", "target_id": "cut_01"})
+            code, out, err = self.invoke(["--root", d, "review", "reply", "demo", "--id", parent["id"], "--text", "Done in the next pass.", "--json"])
+            self.assertEqual(code, 0, err)
+            self.assertEqual(json.loads(out)["author"], "editor")
+            code, out, err = self.invoke(["--root", d, "review", "comments", "demo", "--open", "--json"])
+            self.assertEqual(code, 0, err)
+            rows = json.loads(out)
+            self.assertTrue(any(r["id"] == parent["id"] for r in rows))
+            self.assertEqual(len(rows), 2)
+            code, out, err = self.invoke(["--root", d, "review", "resolve", "demo", "--id", parent["id"], "--note", "Retimed hook", "--json"])
+            self.assertEqual(code, 0, err)
+            self.assertEqual(json.loads(out)["status"], "resolved")
+            self.assertEqual(json.loads(out)["resolution_note"], "Retimed hook")
+
     def test_version_flag(self) -> None:
+
 
         code, out, err = self.invoke(["--version"])
         self.assertEqual(code, 0, err)
