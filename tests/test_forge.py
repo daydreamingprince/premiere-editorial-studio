@@ -22,7 +22,7 @@ class OverlayForgeTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory(); self.root = Path(self.tmp.name)
         self.spec = {"schema_version": 1, "name": "Hook Title Overlay", "width": 180, "height": 320, "fps": 10, "duration_s": 0.4,
             "elements": [
-                {"type": "text", "text": "HESITANT", "font": GEORGIA, "font_size": 34, "color": "#ffd18a", "x": 0.5, "y": 0.30, "anchor": "mm", "start_s": 0.0, "end_s": 0.4, "fade_in_s": 0.1, "fade_out_s": 0.1, "slide_from_y": 10, "scale_from": 0.92},
+                {"type": "text", "text": "HESITANT", "font": GEORGIA, "font_size": 28, "color": "#ffd18a", "x": 0.5, "y": 0.30, "anchor": "mm", "start_s": 0.0, "end_s": 0.4, "fade_in_s": 0.1, "fade_out_s": 0.1, "slide_from_y": 10, "scale_from": 0.92},
                 {"type": "rect", "x": 0.5, "y": 0.47, "width": 0.22, "height": 0.025, "radius": 3, "fill": "#f4b860e6", "start_s": 0.05, "end_s": 0.35, "fade_in_s": 0.08, "fade_out_s": 0.08},
             ],
             "cues": [{"text": "I was", "start_s": 0.04, "end_s": 0.21}, {"text": "finally ready", "start_s": 0.21, "end_s": 0.39}],
@@ -60,6 +60,23 @@ class OverlayForgeTests(unittest.TestCase):
         out = self.root / "never"
         with self.assertRaises(ValidationError): render_overlay(cases[3], out)
         self.assertFalse(out.exists())
+
+    def test_safe_area_gate_rejects_clipped_text_and_mispositioned_captions(self) -> None:
+        valid = validate_overlay_spec(self.spec); self.assertEqual(valid["safe_margin_px"], 6)
+        cases = []
+        big = json.loads(json.dumps(self.spec)); big["elements"][0]["font_size"] = 34; cases.append((big, "oversized title"))
+        off = json.loads(json.dumps(self.spec)); off["elements"][0]["x"] = 0.02; cases.append((off, "title off left edge"))
+        cap = json.loads(json.dumps(self.spec)); cap["cues"][0]["text"] = "extraordinarilylongcaptionword"; cases.append((cap, "unbreakable caption wider than safe frame"))
+        neg = json.loads(json.dumps(self.spec)); neg["safe_margin_px"] = -1; cases.append((neg, "negative safe margin"))
+        for case,label in cases:
+            with self.subTest(label=label):
+                with self.assertRaises(ValidationError) as ctx: render_overlay(case, self.root / ("never-" + label.replace(" ", "-")))
+                self.assertIn("safe", str(ctx.exception).lower())
+        tight = json.loads(json.dumps(self.spec)); tight["safe_margin_px"] = 2
+        from PIL import Image
+        manifest = render_overlay(tight, self.root / "tight-ok")
+        self.assertEqual(manifest["width"], 180); self.assertTrue((self.root / "tight-ok" / "poster.png").is_file())
+        self.assertGreater(Image.open(self.root / "tight-ok" / "poster.png").getchannel("A").getextrema()[1], 100)
 
     def test_missing_pillow_is_an_explicit_capability_error(self) -> None:
         import studio.forge as forge

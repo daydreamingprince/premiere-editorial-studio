@@ -40,3 +40,8 @@ Plan (`schema_version: 2`) placed original synthetic base shots on V1 and the fo
 - Motion vocabulary is deliberate but bounded: fade, slide, scale, layered text/rounded rectangles. 3D/camera tracking, masks, kinetic per-glyph physics and automatic style learning are future work.
 - Background scrim is a rounded translucent rectangle, not an adaptive gradient. Every title must be reviewed on real frames for contrast, safe areas and readability at phone size.
 - Automated forge does not guarantee good taste; editorial playbook and actual review comments govern whether a title earns its place.
+## Safe-area regression gate (added after live forge evidence)
+
+- The first oversized hero-title test (96 px Georgia on 540 px width) clipped both frame edges. The forge now computes rendered multiline text bounds (including stroke/shadow extents) before encoding and rejects any rest-position text or caption card outside a configurable `safe_margin_px` area.
+- Default safe margin is 3.5% of the shorter frame dimension (19 px at 540×960); it can be explicitly set per spec. Invalid negative/oversized margins are rejected. The known-good 70 px hero/title/caption demo spec still passes and renders the same bytes.
+- Regression tests reject oversized titles, off-edge titles, unbreakable captions wider than the safe frame and invalid margins; they confirm a tighter explicit safe margin still renders. This is a deterministic craft guard, not a substitute for human visual review of each shot.

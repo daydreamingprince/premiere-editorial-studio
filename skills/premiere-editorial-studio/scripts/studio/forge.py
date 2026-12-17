@@ -18,7 +18,7 @@ try:
 except ImportError:  # optional forge extra
     Image = None; ImageDraw = None; ImageFilter = None; ImageFont = None
 
-TOP_KEYS = {"schema_version", "name", "width", "height", "fps", "duration_s", "elements", "cues", "style"}
+TOP_KEYS = {"schema_version", "name", "width", "height", "fps", "duration_s", "elements", "cues", "style", "safe_margin_px"}
 TEXT_KEYS = {"type", "text", "font", "font_size", "color", "x", "y", "anchor", "stroke_width", "stroke_fill", "shadow", "shadow_color", "shadow_blur", "shadow_offset_y", "max_width_px"}
 RECT_KEYS = {"type", "x", "y", "width", "height", "radius", "fill", "outline", "outline_width"}
 COMMON_KEYS = {"type", "start_s", "end_s", "fade_in_s", "fade_out_s", "slide_from_x", "slide_from_y", "scale_from", "opacity"}
@@ -105,6 +105,9 @@ def validate_overlay_spec(spec: dict[str, Any]) -> dict[str, Any]:
     fps = _num(spec.get("fps"), "fps", low=1.0, high=120.0); duration = _num(spec.get("duration_s"), "duration_s", low=0.04, high=600.0)
     frames = round(duration * fps)
     if frames < 1 or frames > 18000: raise ValidationError("Overlay frame count is outside supported bounds.")
+    safe_margin = spec.get("safe_margin_px", round(min(width, height) * 0.035))
+    if isinstance(safe_margin, bool) or not isinstance(safe_margin, int) or safe_margin < 0 or safe_margin > min(width, height) // 3: raise ValidationError("safe_margin_px must be an integer from 0 to one third of the shorter frame dimension.")
+    probe_draw = ImageDraw.Draw(Image.new("RGBA", (8, 8)))
     elements_raw = spec.get("elements") or []; cues = spec.get("cues") or []
     if not isinstance(elements_raw, list) or not isinstance(cues, list): raise ValidationError("elements and cues must be lists.")
     if len(elements_raw) + len(cues) == 0: raise ValidationError("Overlay needs at least one element or caption cue.")
@@ -124,7 +127,12 @@ def validate_overlay_spec(spec: dict[str, Any]) -> dict[str, Any]:
             if anchor not in ANCHORS: raise ValidationError(f"{prefix}.anchor is not a supported Pillow anchor.")
             max_width = raw.get("max_width_px"); wrapped = _wrap(text.strip(), font, _num(max_width, f"{prefix}.max_width_px", low=1.0)) if max_width is not None else text.strip()
             stroke = _int(raw.get("stroke_width", 0), f"{prefix}.stroke_width", low=0, high=20)
-            item = {"type": "text", "text": wrapped, "font_path": font_path, "font": font, "color": _color(raw.get("color", "#ffffffff"), f"{prefix}.color"), "x": x, "y": y, "anchor": anchor, "stroke_width": stroke, "stroke_fill": _color(raw["stroke_fill"], f"{prefix}.stroke_fill") if raw.get("stroke_fill") is not None else None, "shadow": bool(raw.get("shadow", False)), "shadow_color": _color(raw.get("shadow_color", "#000000b3"), f"{prefix}.shadow_color"), "shadow_blur": _num(raw.get("shadow_blur", 3), f"{prefix}.shadow_blur", low=0.0, high=40.0), "shadow_offset_y": _num(raw.get("shadow_offset_y", 3), f"{prefix}.shadow_offset_y", low=-100.0, high=100.0)}
+            spacing = max(2, round(size * 0.14)); shadow_enabled = bool(raw.get("shadow", False)); shadow_blur = _num(raw.get("shadow_blur", 3), f"{prefix}.shadow_blur", low=0.0, high=40.0); shadow_off_y = _num(raw.get("shadow_offset_y", 3), f"{prefix}.shadow_offset_y", low=-100.0, high=100.0)
+            bbox = probe_draw.multiline_textbbox((x * width, y * height), wrapped, font=font, anchor=anchor, stroke_width=stroke, align="center", spacing=spacing)
+            pad_l = shadow_blur if shadow_enabled else 0.0; pad_t = shadow_blur if shadow_enabled else 0.0; pad_r = pad_l; pad_b = shadow_blur + max(0.0, shadow_off_y) if shadow_enabled else 0.0
+            bounds = (bbox[0] - pad_l, bbox[1] - pad_t, bbox[2] + pad_r, bbox[3] + pad_b)
+            if bounds[0] < safe_margin - 0.5 or bounds[1] < safe_margin - 0.5 or bounds[2] > width - safe_margin + 0.5 or bounds[3] > height - safe_margin + 0.5: raise ValidationError(f"{prefix}.text '{text.strip()[:32]}' renders outside the {safe_margin}px safe area of {width}x{height} (bounds {round(bounds[0],1)},{round(bounds[1],1)}–{round(bounds[2],1)},{round(bounds[3],1)}). Reduce font_size, reposition, wrap, or explicitly set safe_margin_px.")
+            item = {"type": "text", "text": wrapped, "font_path": font_path, "font": font, "color": _color(raw.get("color", "#ffffffff"), f"{prefix}.color"), "x": x, "y": y, "anchor": anchor, "stroke_width": stroke, "stroke_fill": _color(raw["stroke_fill"], f"{prefix}.stroke_fill") if raw.get("stroke_fill") is not None else None, "shadow": bool(raw.get("shadow", False)), "shadow_color": _color(raw.get("shadow_color", "#000000b3"), f"{prefix}.shadow_color"), "shadow_blur": shadow_blur, "shadow_offset_y": shadow_off_y}
             item.update(_common(raw, prefix, duration)); normalized.append(item); font_paths.add(font_path)
         elif kind == "rect":
             _unknown(prefix, COMMON_KEYS | RECT_KEYS, raw)
@@ -144,13 +152,14 @@ def validate_overlay_spec(spec: dict[str, Any]) -> dict[str, Any]:
         max_w = _num(style.get("max_width_px", width * 0.82), "style.max_width_px", low=10.0, high=width * 0.98); cx_norm = _num(style.get("x", 0.5), "style.x", low=0.05, high=0.95)
         fade_in = _num(style.get("fade_in_s", 0.04), "style.fade_in_s", low=0.0, high=1.0); fade_out = _num(style.get("fade_out_s", 0.04), "style.fade_out_s", low=0.0, high=1.0); opacity = _num(style.get("opacity", 1.0), "style.opacity", low=0.0, high=1.0); scale = _num(style.get("scale_from", 0.98), "style.scale_from", low=0.1, high=1.0)
         shadow = bool(style.get("shadow", True)); shadow_color = _color(style.get("shadow_color", "#000000b3"), "style.shadow_color"); shadow_blur = _num(style.get("shadow_blur", 3), "style.shadow_blur", low=0.0, high=40.0); shadow_offset = _num(style.get("shadow_offset_y", 3), "style.shadow_offset_y", low=-100.0, high=100.0)
-        probe_draw = ImageDraw.Draw(Image.new("RGBA", (8, 8)))
         for index, cue in enumerate(cues):
             if not isinstance(cue, dict): raise ValidationError(f"cues[{index}] must be an object.")
             _unknown(f"cues[{index}]", {"text", "start_s", "end_s"}, cue); text = cue.get("text")
             if not isinstance(text, str) or not text.strip(): raise ValidationError(f"cues[{index}].text must be non-empty.")
-            wrapped = _wrap(text.strip(), font, max_w); bbox = probe_draw.multiline_textbbox((0, 0), wrapped, font=font, anchor="mm", align="center", spacing=max(2, round(size * 0.14)))
+            wrapped = _wrap(text.strip(), font, max_w); cue_spacing = max(2, round(size * 0.14)); bbox = probe_draw.multiline_textbbox((0, 0), wrapped, font=font, anchor="mm", align="center", spacing=cue_spacing)
             text_w = bbox[2] - bbox[0]; text_h = bbox[3] - bbox[1]; box_w = text_w + 2 * pad_x; box_h = text_h + 2 * pad_y; center_x = cx_norm * width; bottom_px = height - bottom; center_y = bottom_px - box_h / 2
+            shape_pad = shadow_blur + abs(shadow_offset) if shadow else 0.0; shape_x0 = center_x - box_w / 2 - shape_pad; shape_y0 = center_y - box_h / 2 - shape_pad; shape_x1 = center_x + box_w / 2 + shape_pad; shape_y1 = center_y + box_h / 2 + shape_pad
+            if shape_x0 < safe_margin - 0.5 or shape_y0 < safe_margin - 0.5 or shape_x1 > width - safe_margin + 0.5 or shape_y1 > height - safe_margin + 0.5: raise ValidationError(f"cues[{index}] '{text.strip()[:32]}' renders outside the {safe_margin}px safe area of {width}x{height}. Shorten/re-wrap text, reduce font/padding, raise bottom margin, or set safe_margin_px intentionally.")
             timing = {"start_s": _num(cue.get("start_s"), f"cues[{index}].start_s", low=0.0), "end_s": _num(cue.get("end_s"), f"cues[{index}].end_s", low=0.0)}
             if timing["end_s"] <= timing["start_s"]: raise ValidationError(f"cues[{index}].end_s must be greater than start_s.")
             if timing["end_s"] > duration + 0.001: raise ValidationError(f"cues[{index}].end_s exceeds overlay duration.")
@@ -160,7 +169,7 @@ def validate_overlay_spec(spec: dict[str, Any]) -> dict[str, Any]:
             normalized.append({"type": "text", "text": wrapped, "font_path": font_path, "font": font, "color": color, "x": center_x / width, "y": center_y / height, "anchor": "mm", "stroke_width": 0, "stroke_fill": None, "shadow": shadow, "shadow_color": shadow_color, "shadow_blur": shadow_blur, "shadow_offset_y": shadow_offset, "line_spacing": max(2, round(size * 0.14)), **anim})
         font_paths.add(font_path)
     fonts = [{"path": path, "sha256": hashlib.sha256(Path(path).read_bytes()).hexdigest()} for path in sorted(font_paths)]
-    return {"name": name.strip(), "slug": slugify(name.strip(), "overlay"), "width": width, "height": height, "fps": fps, "duration_s": duration, "frame_count": frames, "elements": normalized, "fonts": fonts}
+    return {"name": name.strip(), "slug": slugify(name.strip(), "overlay"), "width": width, "height": height, "fps": fps, "duration_s": duration, "frame_count": frames, "safe_margin_px": safe_margin, "elements": normalized, "fonts": fonts}
 
 
 def _ease_out_cubic(value: float) -> float:
@@ -216,5 +225,5 @@ def render_overlay(spec: dict[str, Any], out_dir: Path | str) -> dict[str, Any]:
         if mov.exists(): mov.unlink()
         raise ValidationError(f"Overlay encoding failed (ffmpeg exit {code}): {stderr.strip()[:500]}")
     from .util import sha256_file
-    manifest = {"schema_version": 1, "name": normalized["name"], "slug": normalized["slug"], "generated_at": utc_now(), "file": "overlay.mov", "poster": "poster.png", "width": width, "height": height, "fps": fps, "duration_s": normalized["duration_s"], "frame_count": count, "codec": "prores_ks", "profile": "4444", "pix_fmt": "yuva444p10le", "sha256": sha256_file(mov), "bytes": mov.stat().st_size, "fonts": normalized["fonts"], "spec_sha256": hashlib.sha256(json.dumps(spec, sort_keys=True, ensure_ascii=True).encode()).hexdigest(), "premiere": {"suggested_plan_shot": {"source": "overlay.mov", "origin": "generated", "track": 1, "timeline_start_s": 0.0, "link_audio": False}, "note": "Alpha ProRes 4444 overlay. Import/place on a higher video track over base picture; do not link audio. Adjust track/time to taste."}, "notes": ["Rendered locally from deterministic spec. Font files are not bundled in the repo; their local paths/hashes are recorded for provenance and licensing review."]}
+    manifest = {"schema_version": 1, "name": normalized["name"], "slug": normalized["slug"], "generated_at": utc_now(), "file": "overlay.mov", "poster": "poster.png", "width": width, "height": height, "fps": fps, "duration_s": normalized["duration_s"], "frame_count": count, "safe_margin_px": normalized["safe_margin_px"], "codec": "prores_ks", "profile": "4444", "pix_fmt": "yuva444p10le", "sha256": sha256_file(mov), "bytes": mov.stat().st_size, "fonts": normalized["fonts"], "spec_sha256": hashlib.sha256(json.dumps(spec, sort_keys=True, ensure_ascii=True).encode()).hexdigest(), "premiere": {"suggested_plan_shot": {"source": "overlay.mov", "origin": "generated", "track": 1, "timeline_start_s": 0.0, "link_audio": False}, "note": "Alpha ProRes 4444 overlay. Import/place on a higher video track over base picture; do not link audio. Adjust track/time to taste."}, "notes": ["Rendered locally from deterministic spec. Font files are not bundled in the repo; their local paths/hashes are recorded for provenance and licensing review."]}
     atomic_write_json(out / "manifest.json", manifest); return manifest
