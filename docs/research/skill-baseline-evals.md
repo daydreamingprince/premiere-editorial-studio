@@ -36,3 +36,6 @@ The first `baseline-taste` activation returned only a generic greeting (‘What 
 ## Limitations
 
 Subagents reasoned in text without real deadlines, active Premiere, actual lost time, or authoring tools. Baseline responses may overstate how reliably they would act under execution pressure. These results are design inputs, not production guarantees.
+## Follow-up (2026-12-17, after skill authored)
+
+The user subsequently approved `autonomous_then_review` (autonomous first pass, then anchored local review), which makes proceeding under explicitly recorded assumptions the desired behaviour rather than a baseline failure. Six treatment evaluations were run with the authored skill; see [skill-treatment-evals.md](skill-treatment-evals.md). No measured behaviour improvement over baseline is claimed; the skill adds concrete retrieval/applicability (commands, caption specifics, review loop, scoped learning).

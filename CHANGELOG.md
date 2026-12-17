@@ -1,0 +1,15 @@
+# Changelog
+
+## 0.1.0 — unreleased kernel preview (2026-12-17)
+
+- Added approved design, research evidence, quality bar, Reference 001 teardown and Premiere runtime due diligence.
+- Added workspace safety, atomic writes, read-only doctor CLI.
+- Added content-hashed inventory, FFprobe metadata, loudness/silence/scene evidence and contact-sheet generation.
+- Added brief storage with explicit unknowns/assumptions, autonomous-then-review mode, two first-class style profiles (vertical creator-ad and cinematic landscape), append-only evidence-backed lessons.
+- Added immutable review versions, anchored comment store with replies/resolution/outdated tracking and atomic concurrency-safe writes.
+- Added loopback-only review HTTP API, video byte-range serving, browser security headers and CLI review commands.
+- Added self-contained Review Room SPA with timeline cut/effect lanes, pins, filters, composer, history, editing/resolving and offline draft protection.
+- Added AGENTS.md constitution, portable Agent Skill, editorial/runtime/review/learning references and publication docs.
+- Live-verified the optional runtime route in a disposable project: pinned adobe-premiere-pro-mcp 1.3.0 with telemetry disabled, CUA-created/opened project, two synthetic imports, sequence creation from clips, timeline readback and save; CUA native H.264/AAC export verified independently with ffprobe/ffmpeg frames; published the real export as a review version.
+- Completed no-skill and skill-guided fresh-context evaluations for six pressure scenarios; recorded honest application/retrieval results.
+- Still in progress: general automated timeline executor, user-project edit, self-contained delivery packager, overlay forge, ASR adapter and public GitHub release.
