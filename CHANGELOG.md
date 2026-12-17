@@ -16,4 +16,7 @@
 - Added shipped stdlib MCP bridge adapter (`studio.bridge.PremiereBridge`) that forces telemetry/update checks off, and `studio bridge status`; tested with fake stdio bridge and live pinned v1.3.0.
 - Added guarded append-only assembly executor and CLI (`studio assemble --plan`), dry-run probing, exact expected-project guard, readback comparison before save, durable receipt. Live-verified from an isolated workspace against fresh `Studio Auto.prproj`: 4.2 s, 540×960, both shots in order, saved/read back. Evidence screenshot docs/assets/premiere-auto-assembly.webp.
 - Added .gitignore protection for private unedited/ and finished/ footage folders.
-- Still in progress: trim/razor/effects/title/caption/audio automation, user-project edit, self-contained delivery packager, overlay forge, ASR adapter and public GitHub release.
+- Added export QC (`studio qc` / `studio.qc`): actual-file stream/geometry/fps/duration checks, measured EBU R128 integrated loudness/LRA/true peak, optional target loudness gating, informational silence/black/freeze scans and markdown QC report.
+- Added self-contained delivery packager (`studio deliver` / `studio.delivery`): QC gate, staging, collision-safe media collection with hashes, gzip/XML `.prproj` absolute + relative link rewriting, captions, manifest, QC report, prior-release archive and atomic publish.
+- Live-validated packaging on an isolated real auto-assembled project, moved the finished bundle, reopened it in Premiere Pro 2026 and confirmed via bridge zero offline media. Evidence docs/development/delivery-spike.md.
+- Still in progress: trim/razor/effects/title/caption/audio automation, automatic dependency discovery, overlay forge, ASR adapter, real user-project edit, and public GitHub release.

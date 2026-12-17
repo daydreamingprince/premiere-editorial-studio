@@ -9,12 +9,14 @@ from typing import Any, Sequence
 
 from . import __version__
 from .analysis import analyze_project
-from .assembly import assemble_in_premiere, plan_summary
+from .assembly import assemble_in_premiere, load_assembly_plan, plan_summary
 from .bridge import BridgeError, PremiereBridge
 from .brief import default_brief, load_brief, load_profile, save_brief
+from .delivery import package_delivery
 from .errors import StudioError, ValidationError
 from .inventory import inspect_project
 from .lessons import append_lesson, list_lessons
+from .qc import inspect_export
 from .review import ReviewStore
 from .runtime import runtime_status
 from .server import create_server
@@ -105,6 +107,31 @@ def _parser() -> argparse.ArgumentParser:
     p_assemble.add_argument("--dry-run", action="store_true", help="Validate/probe plan offline without touching Premiere")
     p_assemble.add_argument("--no-save", action="store_true", help="Do not save project after verified readback")
     _add_json_flag(p_assemble)
+    p_qc = sub.add_parser("qc", help="Measure an actual export: streams, geometry, cadence, peak/loudness, lenses")
+    p_qc.add_argument("video", type=Path)
+    p_qc.add_argument("--expected-width", type=int, default=None)
+    p_qc.add_argument("--expected-height", type=int, default=None)
+    p_qc.add_argument("--expected-fps", type=float, default=None)
+    p_qc.add_argument("--expected-duration", type=float, default=None, dest="expected_duration_s")
+    p_qc.add_argument("--target-lufs", type=float, default=None)
+    p_qc.add_argument("--tolerance-lu", type=float, default=2.0)
+    p_qc.add_argument("--max-true-peak", type=float, default=-1.0)
+    _add_json_flag(p_qc)
+    p_deliver = sub.add_parser("deliver", help="QC and atomically package a self-contained finished/<project>/ delivery")
+    p_deliver.add_argument("project")
+    p_deliver.add_argument("--export", required=True, type=Path, help="Actual final render exported from Premiere")
+    p_deliver.add_argument("--project-file", required=True, type=Path, help="Final/staging Premiere .prproj")
+    p_deliver.add_argument("--plan", type=Path, default=None, help="Assembly plan whose source shots should be bundled as referenced media")
+    p_deliver.add_argument("--media", action="append", type=Path, default=[], help="Additional referenced media file; repeat as needed")
+    p_deliver.add_argument("--caption", action="append", type=Path, default=[], help="Caption sidecar to include; repeat as needed")
+    p_deliver.add_argument("--expected-width", type=int, default=None)
+    p_deliver.add_argument("--expected-height", type=int, default=None)
+    p_deliver.add_argument("--expected-fps", type=float, default=None)
+    p_deliver.add_argument("--expected-duration", type=float, default=None, dest="expected_duration_s")
+    p_deliver.add_argument("--target-lufs", type=float, default=None)
+    p_deliver.add_argument("--tolerance-lu", type=float, default=2.0)
+    p_deliver.add_argument("--max-true-peak", type=float, default=-1.0)
+    _add_json_flag(p_deliver)
     return parser
 
 
@@ -336,6 +363,40 @@ def _run_assemble(ws: Workspace, args: argparse.Namespace) -> int:
     return 0
 
 
+def _print_qc(report: dict) -> None:
+    measured = report["measured"]
+    print(f"QC {report['status'].upper()} — {report['file']['name']}")
+    print(f"  {measured.get('width')}×{measured.get('height')} · {measured.get('fps')} fps · {measured.get('duration_s')} s · {measured.get('video_codec')}/{measured.get('audio_codec')}")
+    if report.get("loudness"):
+        l = report["loudness"]; print(f"  {l.get('integrated_lufs')} LUFS · true peak {l.get('true_peak_dbfs')} dBFS")
+    for c in report["checks"]:
+        print(f"  {'PASS' if c['ok'] else ('FAIL' if c['blocking'] else 'WARN')}  {c['id']}: {c['detail']}")
+    for warning in report.get("warnings", []): print(f"  note: {warning}")
+    print("  Automated technical QC only; human review of sound, performance and taste remains required.")
+
+
+def _run_qc(args: argparse.Namespace) -> int:
+    report = inspect_export(args.video, expected_width=args.expected_width, expected_height=args.expected_height, expected_fps=args.expected_fps, expected_duration_s=args.expected_duration_s, target_lufs=args.target_lufs, tolerance_lu=args.tolerance_lu, max_true_peak_dbfs=args.max_true_peak)
+    if args.as_json: print(json.dumps(report, ensure_ascii=True, indent=2))
+    else: _print_qc(report)
+    return int(report["exit_code"])
+
+
+def _run_deliver(ws: Workspace, args: argparse.Namespace) -> int:
+    media = list(args.media)
+    if args.plan is not None:
+        normalized = load_assembly_plan(ws, args.project, args.plan)
+        media.extend(Path(shot["resolved_source"]) for shot in normalized["shots"])
+    manifest = package_delivery(ws, args.project, export_path=args.export, project_file=args.project_file, media_files=media, caption_files=args.caption, expected_width=args.expected_width, expected_height=args.expected_height, expected_fps=args.expected_fps, expected_duration_s=args.expected_duration_s, target_lufs=args.target_lufs, tolerance_lu=args.tolerance_lu, max_true_peak_dbfs=args.max_true_peak)
+    if args.as_json:
+        print(json.dumps(manifest, ensure_ascii=True, indent=2))
+    else:
+        print(f"Delivered release {manifest['release']} → finished/{args.project}/ ({manifest['status']})")
+        print(f"  master: {manifest['files']['video']} · project: {manifest['files']['premiere_project']} · {len(manifest['files']['media'])} media file(s)")
+        print("  Automated technical QC passed. Human viewing/listening and creative approval remain pending.")
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = _parser()
     try:
@@ -366,6 +427,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _run_bridge(args)
         if args.command == "assemble":
             return _run_assemble(ws, args)
+        if args.command == "qc":
+            return _run_qc(args)
+        if args.command == "deliver":
+            return _run_deliver(ws, args)
         if args.command == "runtime":
             report = runtime_status()
             if args.as_json:

@@ -103,6 +103,8 @@ Tell the user the exact loopback URL (for example `http://127.0.0.1:8765`). It s
 
 ### 9. Deliver — package only verified outputs
 
+Use `studio deliver` when the export is final: it runs the automated QC gate, copies and relinks media into a self-contained `finished/<project>/`, writes manifest/QC report, archives prior release and publishes atomically. Do not bypass a QC blocker; fix/re-export or record the exact limitation. The status remains `technically_verified_awaiting_human_review` until a person approves.
+
 Final delivery lives in `finished/<project>/` and is self-contained:
 
 ```text
@@ -128,6 +130,8 @@ After the first real review, record scoped lessons. See [learning.md](references
 | Bridge live status (read-only, approved pinned binary) | `STUDIO_BRIDGE_CLI=<path> ./bin/studio bridge status --json` |
 | Dry-run ordered assembly | `./bin/studio assemble <project> --plan <plan.json> --dry-run --json` |
 | Append full-length shots into already-open staging project | `./bin/studio assemble <project> --plan <plan.json> --project-file <expected.prproj> --json` |
+| Measure actual exported file | `./bin/studio qc <export.mp4> [--expected-width N --expected-height N --expected-fps F --expected-duration S --target-lufs L] --json` |
+| Package verified self-contained delivery | `./bin/studio deliver <project> --export <master.mp4> --project-file <final.prproj> --plan <plan.json> [--caption <sidecar>] [qc options] --json` |
 | Inventory raw folder | `./bin/studio inspect <project> --json` |
 | Local meters/contacts/evidence | `./bin/studio analyze <project> --json` |
 | Brief | `./bin/studio brief <project> --init --json` |
