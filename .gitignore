@@ -1,0 +1,16 @@
+.studio/
+.superpowers/
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.DS_Store
+node_modules/
+dist/
+build/
+*.egg-info/
+*.egg-info
+*.log
+*.tmp
+review-demo/node_modules/
