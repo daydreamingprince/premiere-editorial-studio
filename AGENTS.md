@@ -60,6 +60,7 @@ Keep `AGENTS.md` short. Put detailed craft in references, versioned taste in pro
 ./bin/studio inspect <project> --json
 ./bin/studio analyze <project> --json
 ./bin/studio brief <project> --init --json
+./bin/studio forge <project> --spec <overlay.json> --json
 ./bin/studio assemble <project> --plan <plan.json> --dry-run --json
 ./bin/studio qc <actual-export.mp4> --json
 ./bin/studio deliver <project> --export <master.mp4> --project-file <final.prproj> --plan <plan.json> --json

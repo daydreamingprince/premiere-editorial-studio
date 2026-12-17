@@ -79,3 +79,10 @@ If the bridge/UXP/CUA path cannot complete a native timeline edit, the correct o
 
 - Source ranges are half-open seconds and are validated against probed duration. Timeline starts default to append-per-track; same-track overlaps are rejected. `track` defaults 0; `link_audio` defaults true on track 0, false on overlay tracks. Schema 1 remains strict full-length single-track append.
 - Dry-run reports channel/layer placement. Live assembly creates a footage-derived scratch sequence, removes its original template clips, places the full batch, and only saves after readback verifies all video tracks' clip names/order/start/end/duration/source ranges plus linked audio tracks (no leaked overlay audio), total duration and dimensions. Receipt `.studio/projects/<project>/versions/assembly.json`. Live evidence: repo `docs/development/layered-edit-spike.md` and `docs/assets/premiere-trimmed-layered.webp`.
+## Overlay forge (implemented, optional Pillow extra)
+
+- Install `uv sync --extra forge` or provide Pillow in the active Python environment. Without Pillow, `studio forge` exits with an explicit capability error; inspection/review core remains dependency-free.
+- `studio forge <project> --spec overlay.json --json` writes `.studio/projects/<project>/work/overlays/<slug>/overlay.mov` (RGBA ProRes 4444 alpha), `poster.png` and `manifest.json` with font/output hashes. It outputs a suggested schema-2 plan shot with `origin: generated`, `link_audio: false`, track 1.
+- Plan shots may set `origin: generated` only for paths contained under `.studio/projects/<project>/`; ordinary media still must live inside `unedited/<project>/`.
+- Live validation: forged title/caption overlay imported to V2 via shipped `studio assemble`; native Premiere H.264 export frame showed proper alpha composite over footage. Evidence `docs/development/forge-spike.md`, `docs/assets/forge-composite-frame.jpg`.
+- Still manual/future: ASR word timing to generate caption cues, adaptive contrast analysis, per-glyph kinetic motion, camera-tracked/3D overlays, font licensing confirmation.

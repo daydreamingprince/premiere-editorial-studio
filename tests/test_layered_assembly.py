@@ -59,6 +59,28 @@ class LayeredAssemblyTests(unittest.TestCase):
                 with self.assertRaises(ValidationError):
                     plan_summary(self.ws, self.project, {"schema_version": 2, "sequence_name": "Bad", "shots": shots})
 
+    def test_generated_overlay_origin_resolves_only_inside_project_state_and_requires_batch(self) -> None:
+        overlay_dir = self.ws.state_dir(self.project) / "work" / "overlays" / "title" / "overlay.mov"
+        make_video(overlay_dir, duration=0.8, fps=10, width=160, height=90, with_audio=False, color="0x223344")
+        plan = {"schema_version": 2, "sequence_name": "With Forge", "shots": [
+            {"source": "footage/shot-a.mp4"},
+            {"source": "work/overlays/title/overlay.mov", "origin": "generated", "track": 1, "timeline_start_s": 0.3, "link_audio": False},
+        ]}
+        summary = plan_summary(self.ws, self.project, plan)
+        self.assertTrue(summary["requires_batch_route"])
+        self.assertEqual(summary["shots"][1]["origin"], "generated")
+        self.assertEqual(Path(summary["shots"][1]["resolved_source"]), overlay_dir.resolve())
+        self.assertEqual(len(summary["shots"]), 2)
+        for bad in [
+            {"source": "work/overlays/title/../outside.mov", "origin": "generated", "track": 1},
+            {"source": "/etc/passwd", "origin": "generated", "track": 1},
+            {"source": "footage/shot-a.mp4", "origin": "generated", "track": 1},
+            {"source": "footage/shot-a.mp4", "origin": "somewhere", "track": 1},
+        ]:
+            with self.subTest(bad=bad):
+                with self.assertRaises(ValidationError):
+                    plan_summary(self.ws, self.project, {"schema_version": 2, "sequence_name": "Bad", "shots": [{"source": "footage/shot-a.mp4"}, bad]})
+
     def test_schema2_full_length_clean_sequence_keeps_fast_append_route(self) -> None:
         summary = plan_summary(self.ws, self.project, {"schema_version": 2, "sequence_name": "Simple", "shots": [{"source": "footage/shot-a.mp4"}, {"source": "footage/shot-b.mp4"}]})
         self.assertFalse(summary["requires_batch_route"])

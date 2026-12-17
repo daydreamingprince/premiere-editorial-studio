@@ -12,7 +12,7 @@ from .util import atomic_write_json, utc_now
 from .workspace import Workspace
 
 ALLOWED_PLAN_KEYS = {"schema_version", "sequence_name", "shots"}
-ALLOWED_SHOT_KEYS = {1: {"source"}, 2: {"source", "source_in_s", "source_out_s", "timeline_start_s", "track", "link_audio"}}
+ALLOWED_SHOT_KEYS = {1: {"source"}, 2: {"source", "origin", "source_in_s", "source_out_s", "timeline_start_s", "track", "link_audio"}}
 
 
 def _load_plan_dict(plan: dict[str, Any] | Path | str) -> dict[str, Any]:
@@ -42,7 +42,7 @@ def load_assembly_plan(ws: Workspace, project: str, plan: dict[str, Any] | Path 
     shots = data.get("shots")
     if not isinstance(shots, list) or not shots: raise ValidationError("Assembly plan needs a non-empty 'shots' list.")
     if len(shots) > 250: raise ValidationError("Assembly plan is limited to 250 shots in this version.")
-    source_root = ws.source_dir(project)
+    source_root = (ws.source_dir(project)).resolve(); generated_root = ws.state_dir(project).resolve(strict=False)
     if not source_root.is_dir(): raise ValidationError(f"Input folder 'unedited/{project}/' does not exist.")
     normalized_shots: list[dict[str, Any]] = []
     for index, shot in enumerate(shots):
@@ -53,11 +53,16 @@ def load_assembly_plan(ws: Workspace, project: str, plan: dict[str, Any] | Path 
             raise ValidationError(f"shots[{index}] has unsupported fields: {', '.join(sorted(unknown))}.{hint}")
         source = shot.get("source")
         if not isinstance(source, str) or not source.strip(): raise ValidationError(f"shots[{index}].source must be a non-empty relative path.")
-        rel = Path(source)
-        if rel.is_absolute() or ".." in rel.parts: raise ValidationError(f"shots[{index}].source must stay inside unedited/{project}/.")
-        candidate = (source_root / rel).resolve(strict=False)
-        if not candidate.is_relative_to(source_root.resolve()) or not candidate.is_file(): raise ValidationError(f"shots[{index}].source is missing or escapes the project source folder: {source}")
-        norm: dict[str, Any] = {"source": rel.as_posix(), "resolved_source": str(candidate)}
+        rel = Path(source); origin = shot.get("origin", "source") if version == 2 else "source"
+        if origin not in {"source", "generated"}: raise ValidationError(f"shots[{index}].origin must be 'source' or 'generated'.")
+        if rel.is_absolute() or ".." in rel.parts: raise ValidationError(f"shots[{index}].source must be a contained relative path.")
+        if origin == "generated":
+            candidate = (generated_root / rel).resolve(strict=False)
+            if not candidate.is_relative_to(generated_root) or not candidate.is_file(): raise ValidationError(f"shots[{index}].source is missing or escapes the project generated-assets folder (.studio/projects/{project}/): {source}")
+        else:
+            candidate = (source_root / rel).resolve(strict=False)
+            if not candidate.is_relative_to(source_root) or not candidate.is_file(): raise ValidationError(f"shots[{index}].source is missing or escapes the project source folder: {source}")
+        norm: dict[str, Any] = {"source": rel.as_posix(), "resolved_source": str(candidate), "origin": origin}
         if version == 2:
             for key in ("source_in_s", "source_out_s", "timeline_start_s"):
                 if shot.get(key) is not None:
@@ -101,9 +106,9 @@ def plan_summary(ws: Workspace, project: str, plan: dict[str, Any] | Path | str)
             if start < other_end - 0.002 and end > other_start + 0.002:
                 raise ValidationError(f"shots[{index}] overlaps shots[{other_index}] on track {track}; same-track overwrites are not allowed in a plan.")
         intervals.setdefault(track, []).append((start, end, index)); track_end[track] = max(track_end.get(track, 0.0), end)
-        if version == 2 and any(key in shot for key in ("source_in_s", "source_out_s", "timeline_start_s", "track", "link_audio")):
+        if version == 2 and (shot.get("origin") == "generated" or any(key in shot for key in ("source_in_s", "source_out_s", "timeline_start_s", "track", "link_audio"))):
             requires_batch = True
-        shots.append({"index": index + 1, "source": shot["source"], "resolved_source": shot["resolved_source"], "duration_s": duration, "width": video.get("width"), "height": video.get("height"), "source_in_s": round(source_in, 6), "source_out_s": round(source_out, 6), "clip_duration_s": clip_duration, "track": track, "timeline_start_s": start, "timeline_end_s": end, "link_audio": link_audio})
+        shots.append({"index": index + 1, "source": shot["source"], "origin": shot.get("origin", "source"), "resolved_source": shot["resolved_source"], "duration_s": duration, "width": video.get("width"), "height": video.get("height"), "source_in_s": round(source_in, 6), "source_out_s": round(source_out, 6), "clip_duration_s": clip_duration, "track": track, "timeline_start_s": start, "timeline_end_s": end, "link_audio": link_audio})
     total = max((shot["timeline_end_s"] for shot in shots), default=0.0)
     route = "import_media -> add_to_timeline_batch (trim/gap/layer placement) -> get_sequence_structure readback -> save_project" if requires_batch else "import_media -> create_sequence_from_clips -> get_sequence_structure readback -> save_project"
     notes = ["Schema 2 supports half-open source ranges [source_in_s, source_out_s), explicit timeline_start_s gaps and layer tracks; track>0 defaults link_audio=false. Same-track overlaps are rejected."] if requires_batch else ["Verified append-only route uses each source clip's full duration; no trims, effects or titles are automated here."]
@@ -205,7 +210,7 @@ def assemble_in_premiere(ws: Workspace, project: str, plan: dict[str, Any] | Pat
     result: dict[str, Any] = {
         "success": True, "generated_at": utc_now(), "project": project, "premiere_project": str(expected), "saved": saved, "readback_verified": True,
         "sequence": {"id": sequence_id, "name": readback.get("name", summary["sequence_name"]), "duration_s": float(readback.get("durationSeconds")), "width": readback.get("width"), "height": readback.get("height")},
-        "shots": [{"index": shot["index"], "source": shot["source"], "name": Path(shot["source"]).name, "project_item_id": imported[shot["resolved_source"]], "duration_s": shot["clip_duration_s"], "source_duration_s": shot["duration_s"], "source_in_s": shot["source_in_s"], "source_out_s": shot["source_out_s"], "track": shot["track"], "timeline_start_s": shot["timeline_start_s"], "timeline_end_s": shot["timeline_end_s"], "link_audio": shot["link_audio"]} for shot in shots],
+        "shots": [{"index": shot["index"], "source": shot["source"], "origin": shot.get("origin", "source"), "name": Path(shot["source"]).name, "project_item_id": imported[shot["resolved_source"]], "duration_s": shot["clip_duration_s"], "source_duration_s": shot["duration_s"], "source_in_s": shot["source_in_s"], "source_out_s": shot["source_out_s"], "track": shot["track"], "timeline_start_s": shot["timeline_start_s"], "timeline_end_s": shot["timeline_end_s"], "link_audio": shot["link_audio"]} for shot in shots],
         "route": summary["route"], "bridge": {"name": (getattr(bridge, "server_info", {}) or {}).get("name"), "version": (getattr(bridge, "server_info", {}) or {}).get("version")}, "readback": readback,
     }
     state = ws.ensure_state(project); receipt = state / "versions" / "assembly.json"; atomic_write_json(receipt, result); result["receipt_path"] = str(receipt)

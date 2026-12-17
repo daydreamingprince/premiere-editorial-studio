@@ -13,13 +13,15 @@ from .assembly import assemble_in_premiere, load_assembly_plan, plan_summary
 from .bridge import BridgeError, PremiereBridge
 from .brief import default_brief, load_brief, load_profile, save_brief
 from .delivery import package_delivery
-from .errors import StudioError, ValidationError
+from .errors import CapabilityError, StudioError, ValidationError
+from .forge import render_overlay, validate_overlay_spec
 from .inventory import inspect_project
 from .lessons import append_lesson, list_lessons
 from .qc import inspect_export
 from .review import ReviewStore
 from .runtime import runtime_status
 from .server import create_server
+from .util import atomic_write_json
 from .workspace import Workspace, doctor
 
 
@@ -132,6 +134,10 @@ def _parser() -> argparse.ArgumentParser:
     p_deliver.add_argument("--tolerance-lu", type=float, default=2.0)
     p_deliver.add_argument("--max-true-peak", type=float, default=-1.0)
     _add_json_flag(p_deliver)
+    p_forge = sub.add_parser("forge", help="Render a deterministic alpha ProRes overlay for captions/title cards (needs Pillow extra)")
+    p_forge.add_argument("project")
+    p_forge.add_argument("--spec", required=True, type=Path, help="Overlay JSON spec")
+    _add_json_flag(p_forge)
     return parser
 
 
@@ -397,6 +403,23 @@ def _run_deliver(ws: Workspace, args: argparse.Namespace) -> int:
     return 0
 
 
+def _run_forge(ws: Workspace, args: argparse.Namespace) -> int:
+    try:
+        spec = json.loads(args.spec.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ValidationError(f"Could not read overlay spec: {exc}") from exc
+    normalized = validate_overlay_spec(spec)
+    state = ws.ensure_state(args.project); rel_dir = f"work/overlays/{normalized['slug']}"; out_dir = state / rel_dir; manifest = render_overlay(spec, out_dir)
+    overlay_rel = f"{rel_dir}/overlay.mov"; manifest["premiere"]["suggested_plan_shot"]["source"] = overlay_rel
+    atomic_write_json(out_dir / "manifest.json", manifest)
+    if args.as_json:
+        print(json.dumps(manifest, ensure_ascii=True, indent=2))
+    else:
+        print(f"Forged {manifest['name']} → .studio/projects/{args.project}/{overlay_rel}")
+        print(f"  {manifest['width']}×{manifest['height']} · {manifest['fps']} fps · {manifest['frame_count']} frames · ProRes 4444 alpha · {manifest['bytes']} bytes")
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = _parser()
     try:
@@ -431,6 +454,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _run_qc(args)
         if args.command == "deliver":
             return _run_deliver(ws, args)
+        if args.command == "forge":
+            return _run_forge(ws, args)
         if args.command == "runtime":
             report = runtime_status()
             if args.as_json:
