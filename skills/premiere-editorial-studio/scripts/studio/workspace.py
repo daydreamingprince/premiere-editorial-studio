@@ -37,13 +37,15 @@ class Workspace:
     def _safe_child(self, base: str, name: str) -> Path:
         cleaned = validate_project_name(name)
         base_root = (self.root / base).resolve(strict=False)
+        if not base_root.is_relative_to(self.root):
+            raise ValidationError("Workspace subdirectory resolves outside the workspace root.")
         candidate = (base_root / cleaned).resolve(strict=False)
         try:
             candidate.relative_to(base_root)
         except ValueError as exc:
             raise ValidationError("Project path escapes its allowed workspace directory.") from exc
-        if candidate.parent != base_root:
-            raise ValidationError("Project path must be a direct child of its workspace directory.")
+        if candidate.parent != base_root or not candidate.is_relative_to(self.root):
+            raise ValidationError("Project path must be a direct, contained child of its workspace directory.")
         return candidate
 
     def source_dir(self, project: str) -> Path:
@@ -59,11 +61,17 @@ class Workspace:
         return self._safe_child(".studio/projects", project)
 
     def knowledge_dir(self) -> Path:
-        return self.root / ".studio" / "knowledge"
+        base = (self.root / ".studio" / "knowledge").resolve(strict=False)
+        if not base.is_relative_to(self.root):
+            raise ValidationError("Workspace knowledge directory resolves outside the workspace root.")
+        return base
 
     def ensure_state(self, project: str) -> Path:
         state = self.state_dir(project)
-        (self.studio_dir() / "projects").mkdir(parents=True, exist_ok=True)
+        projects_base = (self.root / ".studio" / "projects").resolve(strict=False)
+        if not projects_base.is_relative_to(self.root):
+            raise ValidationError("Workspace state directory resolves outside the workspace root.")
+        projects_base.mkdir(parents=True, exist_ok=True)
         state.mkdir(parents=True, exist_ok=True)
         return state
 

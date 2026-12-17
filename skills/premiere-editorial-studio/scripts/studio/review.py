@@ -68,6 +68,8 @@ def _validate_body(body: Any, *, field: str = "Comment body", max_chars: int = M
         raise ValidationError(f"{field} cannot be empty.")
     if len(cleaned) > max_chars:
         raise ValidationError(f"{field} exceeds {max_chars} characters.")
+    if any(0xD800 <= ord(ch) <= 0xDFFF for ch in cleaned):
+        raise ValidationError(f"{field} contains invalid Unicode surrogate code points.")
     return cleaned
 
 
@@ -193,29 +195,44 @@ class ReviewStore:
             return current
         return _integer(version, "version", 1)
 
+    @contextmanager
+    def _publish_lock(self) -> Iterator[None]:
+        self.reviews_dir.mkdir(parents=True, exist_ok=True)
+        local = _thread_lock(str((self.reviews_dir / ".publish.lock").resolve()))
+        with local:
+            with (self.reviews_dir / ".publish.lock").open("a+", encoding="utf-8") as handle:
+                fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+                try:
+                    yield
+                finally:
+                    fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+
     def publish_version(self, version: int, video_src: Path, manifest: dict[str, Any]) -> dict[str, Any]:
         version = _integer(version, "version", 1)
         src = Path(video_src)
         if not src.is_file() or src.stat().st_size == 0:
             raise ValidationError("Review video must be an existing non-empty file.")
         normalized = validate_manifest(manifest, self.project)
-        target = self.version_dir(version)
-        if target.exists():
-            raise ValidationError(f"Review version {version} already exists; publish a new version instead of overwriting.")
-        self.reviews_dir.mkdir(parents=True, exist_ok=True)
-        staging = Path(tempfile.mkdtemp(prefix=f".v{version:03d}.", dir=self.reviews_dir))
-        try:
-            shutil.copyfile(src, staging / "review.mp4")
-            published = {"schema_version": 1, "project": self.project, "version": version, "video": "review.mp4", "published_at": utc_now(), **normalized}
-            atomic_write_json(staging / "manifest.json", published)
-            os.replace(staging, target)
-        finally:
-            if staging.exists():
-                shutil.rmtree(staging, ignore_errors=True)
-        self._update_run(version)
+        with self._publish_lock():
+            target = self.version_dir(version)
+            if target.exists():
+                raise ValidationError(f"Review version {version} already exists; publish a new version instead of overwriting.")
+            staging = Path(tempfile.mkdtemp(prefix=f".v{version:03d}.", dir=self.reviews_dir))
+            try:
+                shutil.copyfile(src, staging / "review.mp4")
+                published = {"schema_version": 1, "project": self.project, "version": version, "video": "review.mp4", "published_at": utc_now(), **normalized}
+                atomic_write_json(staging / "manifest.json", published)
+                os.replace(staging, target)
+            finally:
+                if staging.exists():
+                    shutil.rmtree(staging, ignore_errors=True)
+            self._update_run()
         return published
 
-    def _update_run(self, version: int) -> None:
+    def _update_run(self) -> None:
+        latest = self.current_version()
+        if latest is None:
+            raise ValidationError("Cannot update run state: no review version is published.")
         run_path = self.state_dir / "run.json"
         now = utc_now()
         run: dict[str, Any] = {}
@@ -228,11 +245,11 @@ class ReviewStore:
         run.setdefault("project", self.project)
         run.setdefault("created_at", now)
         run["updated_at"] = now
-        run["current_version"] = version
+        run["current_version"] = latest
         run["review"] = {
-            "current_version": version,
-            "video": f"reviews/v{version:03d}/review.mp4",
-            "manifest": f"reviews/v{version:03d}/manifest.json",
+            "current_version": latest,
+            "video": f"reviews/v{latest:03d}/review.mp4",
+            "manifest": f"reviews/v{latest:03d}/manifest.json",
             "status": "awaiting_human_review",
         }
         atomic_write_json(run_path, run)
@@ -281,6 +298,19 @@ class ReviewStore:
                 return row
         raise ValidationError(f"Unknown comment id: {comment_id}")
 
+    def _frame_number(self, value: Any, start: float, manifest: dict[str, Any]) -> int:
+        frame = _number(value, "anchor.frame")
+        if not frame.is_integer():
+            raise ValidationError("anchor.frame must be a whole frame number.")
+        whole = int(frame)
+        max_frame = int(math.floor(float(manifest["duration"]) * float(manifest["fps"]) + EPSILON))
+        if whole < 0 or whole > max_frame:
+            raise ValidationError("anchor.frame is outside the review duration.")
+        expected = int(math.floor(start * float(manifest["fps"]) + 0.5))
+        if abs(whole - expected) > 1:
+            raise ValidationError("anchor.frame is not consistent with the anchor start time.")
+        return whole
+
     def _normalize_anchor(self, anchor: Any, manifest: dict[str, Any]) -> dict[str, Any]:
         duration = float(manifest["duration"])
         if anchor is None:
@@ -303,10 +333,7 @@ class ReviewStore:
                 raise ValidationError("Moment anchor is outside the review duration or ends before it starts.")
             result: dict[str, Any] = {"kind": "moment", "start": start, "end": end}
             if anchor.get("frame") is not None:
-                frame = _number(anchor["frame"], "anchor.frame")
-                if frame < 0:
-                    raise ValidationError("anchor.frame cannot be negative.")
-                result["frame"] = int(frame)
+                result["frame"] = self._frame_number(anchor["frame"], start, manifest)
             if anchor.get("label"):
                 result["label"] = str(anchor["label"])[:200]
             return result
@@ -321,10 +348,7 @@ class ReviewStore:
             raise ValidationError("Anchored target range is invalid for this review duration.")
         result = {"kind": kind, "start": start, "end": end, "target_id": target_id, "label": target["label"]}
         if anchor.get("frame") is not None:
-            frame = _number(anchor["frame"], "anchor.frame")
-            if frame < 0:
-                raise ValidationError("anchor.frame cannot be negative.")
-            result["frame"] = int(frame)
+            result["frame"] = self._frame_number(anchor["frame"], start, manifest)
         return result
 
     def add_comment(self, version: int, author: str, body: str, anchor: dict[str, Any] | None = None, parent_id: str | None = None) -> dict[str, Any]:
@@ -415,13 +439,16 @@ class ReviewStore:
             version = _integer(version, "version", 1)
         rows = self._read_comments_unlocked()["comments"]
         current = self.current_version()
+        top_status = {row["id"]: row.get("status") for row in rows if row.get("parent_id") is None}
         result: list[dict[str, Any]] = []
         for row in rows:
             flagged = copy.deepcopy(row)
             flagged["outdated"] = bool(current is not None and row.get("version") != current)
+            effective_status = top_status.get(row.get("parent_id"), row.get("status")) if row.get("parent_id") is not None else row.get("status")
+            flagged["thread_status"] = effective_status
             if version is not None and row.get("version") != version:
                 continue
-            if status is not None and row.get("status") != status:
+            if status is not None and effective_status != status:
                 continue
             if not include_outdated and flagged["outdated"]:
                 continue

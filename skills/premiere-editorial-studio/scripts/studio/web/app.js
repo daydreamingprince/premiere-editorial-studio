@@ -116,11 +116,6 @@
     if (playing) startTick();
   }
 
-  function updateMutedState() {
-    document.body.dataset.muted = video.muted || video.volume === 0 ? "true" : "false";
-    $("muteButton").setAttribute("aria-label", video.muted ? "Unmute" : "Mute");
-  }
-
   function updatePlayhead() {
     if (!S.data) return;
     const current = clamp(Number(video.currentTime) || 0, 0, S.duration || 0);
@@ -285,10 +280,6 @@
     $("countAll").textContent = String(counts.all);
     $("countOpen").textContent = String(counts.open);
     $("countResolved").textContent = String(counts.resolved);
-    if (S.data) {
-      const currentOpen = topLevelComments().filter((comment) => comment.version === S.data.current_version && comment.status === "open").length;
-      if (currentVersionIsLatest()) $("statusSummary").textContent = currentOpen ? `Latest cut · ${currentOpen} open note${currentOpen === 1 ? "" : "s"}` : "Latest cut · awaiting your notes";
-    }
   }
 
   function renderPins() {
@@ -371,8 +362,16 @@
     return card;
   }
 
+  function updateVersionLabels(data = S.data) {
+    if (!data) return;
+    const latest = data.version === data.current_version;
+    $("versionTag").textContent = `CUT ${pad2(data.version)} · ${latest ? "CURRENT" : "ARCHIVE"}`;
+    if (!latest) { $("statusSummary").textContent = `Earlier cut · latest is Cut ${pad2(data.current_version)}`; return; }
+    const openCurrent = topLevelComments().filter((comment) => comment.version === data.current_version && comment.status === "open").length;
+    $("statusSummary").textContent = openCurrent ? `Latest cut · ${openCurrent} open note${openCurrent === 1 ? "" : "s"}` : "Latest cut · awaiting your notes";
+  }
+
   function renderComments() {
-    if (S.editingId) return;
     updateCounts(); updateFilterButtons();
     const list = commentsList; list.replaceChildren();
     if (!S.data) return;
@@ -395,7 +394,6 @@
       if (S.filter === "resolved") { title = "Nothing closed yet."; copy = "Resolved and won't-fix notes will collect here with the reason recorded."; }
       list.append(h("div", { class: "empty-state" }, h("div", { class: "empty-glyph", "aria-hidden": "true" }, "“"), h("h3", {}, title), h("p", {}, copy)));
     }
-    for (const pin of document.querySelectorAll(".pin")) pin.classList.toggle("is-resolved", pin.classList.contains("is-resolved"));
   }
 
   function jumpToAnchor(anchor) {
@@ -590,8 +588,7 @@
     video.src = `${manifest.video_url}?v=${encodeURIComponent(data.version)}`; video.load();
     $("videoFrame").classList.remove("is-ready");
     $("projectTitle").textContent = data.title || data.project;
-    $("versionTag").textContent = `CUT ${pad2(data.version)} · ${currentVersionIsLatest() ? "CURRENT" : "ARCHIVE"}`;
-    if (!currentVersionIsLatest()) $("statusSummary").textContent = `Earlier cut · latest is Cut ${pad2(data.current_version)}`;
+    updateVersionLabels(data);
     $("totalTC").textContent = timecode(S.duration);
     $("currentTC").textContent = timecode(0);
     document.body.dataset.playing = "false";
@@ -602,7 +599,7 @@
     const versionChanged = !S.data || S.data.version !== data.version || S.loadedVersion !== data.version;
     S.data = data; S.comments = Array.isArray(data.comments) ? data.comments : [];
     S.pollMs = Number(data.poll_interval_ms) || 1500;
-    updateCounts(); renderVersions();
+    updateCounts(); renderVersions(); updateVersionLabels(data);
     if (versionChanged) { setupManifest(data); return; }
     renderPins(); if (!S.editingId) renderComments(); else updateFilterButtons();
     updateAnchorUI();

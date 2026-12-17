@@ -56,9 +56,9 @@ Default agreement: **`autonomous_then_review`**. For a clear request, proceed wi
 | Style profiles: `warm-creator-ad` (9:16 seeded from Reference 001) and `cinematic-landscape` (16:9 starter) | Seeded/valid JSON; landscape look needs user references and feedback to calibrate |
 | Append-only lesson ledger with required evidence, scopes/statuses | Implemented, tested |
 | Review manifests/version immutability, anchored comments, replies/resolutions, outdated flags, concurrent-write safety | Implemented, unit-tested |
-| Loopback HTTP API, JSON write protections, byte-range media streaming, CSP/security headers | Implemented, tested |
-| Review Room SPA: video, custom timeline, cut/effect lanes, collision-offset pins, filters, composer, polling, history/read-only state, edit/resolve, offline draft protection | Implemented; headless Chrome desktop/mobile verified including real UI note submission |
-| `AGENTS.md`, Agent Skill, editorial/runtime/review/learning references | Written; fresh-context treatment evaluation still pending |
+| Loopback HTTP API, JSON write protections, byte-range media streaming, static-asset CSP/security headers | Implemented and hardened after fresh review: live unpinned version tracking, keep-alive safe rejections, invalid-Unicode rejection, atomic/monotonic publishes. |
+| Review Room SPA: video, custom timeline, cut/effect lanes, collision-offset pins, filters, composer, polling, history/read-only state, edit/resolve, offline draft protection | Implemented; headless Chrome desktop/mobile + real UI submit/edit/version-refresh verified |
+| `AGENTS.md`, Agent Skill, editorial/runtime/review/learning references | Written; six-scenario fresh-context treatment evaluation completed (5/6 explicit skill/reference retrieval; 1 used AGENTS only). No measured behavioural improvement over baseline claimed; see [treatment eval](docs/research/skill-treatment-evals.md). |
 | Premiere Pro 2026 + pinned bridge | **Live-verified in disposable spike:** CUA created/opened project; bridge 1.3.0 connected (telemetry disabled), imported two original synthetic clips, created 4.2 s sequence, read back both clips on V1/A1, saved. Native Export workspace produced H.264/AAC MP4 540×960 30 fps 4.200 s; ffprobe + extracted frames confirmed; published to loopback review server. Evidence: [runtime spike](docs/development/runtime-spike.md) |
 | General automated timeline executor, self-contained delivery packager, minimal overlay forge, local ASR | **Not yet implemented** — the runtime spike used a temporary bridge probe for import/sequence/save and CUA for export; next milestones, do not claim otherwise |
 | Independent GitHub publication | Git repository initialised on feature branch with local commits only; no remote/push yet |
@@ -99,6 +99,7 @@ Use `./bin/studio --help`, `./bin/studio review --help`, or see the [review work
 - Notes are saved only after the loopback server confirms; a failed request keeps your draft and shows the error. The page polls locally, so editor replies appear live.
 - When a new version is published, notes from the old cut remain visible as history with an outdated badge. They are not re-pointed automatically.
 - The page has no external fonts/CDNs/analytics. It is self-contained in the skill package and serves only on `127.0.0.1` by default.
+- Hardened after independent review: workspace state/source symlink escapes rejected, edit-own-note flow works, unpinned server follows the latest published version, open pages update CURRENT/ARCHIVE labels, invalid Unicode comments return 400, early rejected writes close the connection safely, and publishing is serialized/monotonic.
 
 ## Repository map
 

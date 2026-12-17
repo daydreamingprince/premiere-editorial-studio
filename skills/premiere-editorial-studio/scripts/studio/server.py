@@ -44,7 +44,7 @@ class ReviewHTTPServer(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
 
-    def __init__(self, address: tuple[str, int], store: ReviewStore, project: str, default_version: int, web_dir: Path = WEB_DIR) -> None:
+    def __init__(self, address: tuple[str, int], store: ReviewStore, project: str, default_version: int | None, web_dir: Path = WEB_DIR) -> None:
         self.store = store
         self.project = project
         self.default_version = default_version
@@ -60,7 +60,7 @@ class ReviewRequestHandler(BaseHTTPRequestHandler):
         return
 
     def _send_json(self, status: int, payload: dict[str, Any], extra: dict[str, str] | None = None) -> None:
-        body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        body = json.dumps(payload, ensure_ascii=True).encode("utf-8")
         self._send_bytes(status, body, "application/json; charset=utf-8", extra)
 
     def _send_bytes(self, status: int, body: bytes, content_type: str, extra: dict[str, str] | None = None, include_csp: bool = False) -> None:
@@ -81,7 +81,8 @@ class ReviewRequestHandler(BaseHTTPRequestHandler):
                 pass
 
     def _problem(self, status: int, code: str, message: str) -> None:
-        if status == 413:
+        if status >= 400 and self.command in {"POST", "PATCH", "PUT"}:
+            # An early rejection may leave an unread request body; do not reuse this connection.
             self.close_connection = True
         self._send_json(status, {"ok": False, "error": {"code": code, "message": message}})
 
@@ -126,7 +127,12 @@ class ReviewRequestHandler(BaseHTTPRequestHandler):
     def _version_param(self, query: dict[str, list[str]]) -> int:
         values = query.get("version")
         if not values:
-            return self.server.default_version
+            if self.server.default_version is not None:
+                return self.server.default_version
+            current = self.server.store.current_version()
+            if current is None:
+                raise ApiProblem(404, "version_not_found", "No review version has been published.")
+            return current
         try:
             version = int(values[0])
         except ValueError as exc:
@@ -201,7 +207,7 @@ class ReviewRequestHandler(BaseHTTPRequestHandler):
             if unknown:
                 raise ApiProblem(400, "unknown_fields", f"Unknown comment fields: {', '.join(sorted(unknown))}")
             store = self.server.store
-            version = payload.get("version", self.server.default_version)
+            version = payload.get("version") if "version" in payload else self._version_param({})
             if isinstance(version, bool) or not isinstance(version, int):
                 raise ApiProblem(400, "invalid_version", "version must be an integer.")
             try:
@@ -340,10 +346,10 @@ def create_server(ws: Workspace, project: str, host: str = "127.0.0.1", port: in
     if isinstance(port, bool) or not isinstance(port, int) or not (0 <= port <= 65535):
         raise ValueError("port must be an integer between 0 and 65535.")
     store = ReviewStore(ws, project)
-    selected = store.current_version() if version is None else version
-    if selected is None:
+    if version is not None:
+        store.load_manifest(version)
+    elif store.current_version() is None:
         raise ValidationError(f"No review version has been published for '{project}'.")
-    store.load_manifest(selected)
-    server = ReviewHTTPServer((host, port), store, project, selected)
+    server = ReviewHTTPServer((host, port), store, project, version)
     actual_port = server.server_address[1]
     return server, f"http://{host}:{actual_port}"
