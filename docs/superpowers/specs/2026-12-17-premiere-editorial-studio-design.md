@@ -4,7 +4,7 @@
 **Status:** APPROVED for implementation by the user on 2026-12-17, with amendments recorded in this section and §14. Sections below that still say ‘proposed’ describe implementation choices within the approved direction; where an older sentence conflicts with §14, §14 governs.  
 **Working name:** Premiere Editorial Studio (CLI placeholder: `studio`; final name to be chosen before publication).
 
-Related research: [landscape + GitHub due diligence](research/2026-12-17-landscape.md), [Reference 001 teardown](research/reference-001-teardown.md), [premium quality standard](research/quality-bar.md), [Premiere runtime shortlist](research/premiere-runtime-shortlist.md).
+Related research: [landscape + GitHub due diligence](../../research/2026-12-17-landscape.md), [Reference 001 teardown](../../research/reference-001-teardown.md), [premium quality standard](../../research/quality-bar.md), [Premiere runtime shortlist](../../research/premiere-runtime-shortlist.md).
 
 ## 1. Intent and why
 
@@ -43,7 +43,7 @@ On 2026-12-17 the user reviewed the research and draft and approved implementati
 | Runtime and access | Use the user's Premiere Pro 2026 on this computer; Computer Use access was requested again and granted; permission to evaluate a pinned MIT bridge with telemetry disabled was included in approval | Approved; installation still follows the safe/isolated procedure |
 | Existing direction from earlier messages | Workspace folders `unedited/<project>/` → `finished/<project>/`; top-tier storytelling/cinematography/motion/3D; Reference 001 as inspiration; MKBHD-calibre quality shorthand; research REA/Craft/Cardboard and publish a continuously improving tool/skill via AGENTS.md | Confirmed |
 
-Implementation choices within this approved direction: Python 3.12+ CLI managed by `uv`, Apache-2.0 original code/skills, local-first privacy, self-contained finished bundles, and the quality floor in [quality-bar.md](research/quality-bar.md).
+Implementation choices within this approved direction: Python 3.12+ CLI managed by `uv`, Apache-2.0 original code/skills, local-first privacy, self-contained finished bundles, and the quality floor in [quality-bar.md](../../research/quality-bar.md).
 
 ## 5. Approaches considered
 
