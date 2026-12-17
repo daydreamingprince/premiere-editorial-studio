@@ -1,5 +1,11 @@
 # Changelog
 
+## Public release v0.2.0 — 2026-12-17
+
+- Repository published publicly at https://github.com/daydreamingprince/premiere-editorial-studio (Apache-2.0, default branch main, feature branch retained).
+- Pre-release audit: no private working state or credentials tracked; demo documentation uses portable relative links with zero broken Markdown targets; unpublished commit identities rewritten to GitHub noreply before first push.
+- GitHub release https://github.com/daydreamingprince/premiere-editorial-studio/releases/tag/v0.2.0 attaches both actual Premiere masters; uploaded SHA-256 digests match local delivery manifests.
+
 ## Second demo: vertical creator-ad + native Motion finishing — 2026-12-17
 
 - Delivered *Premiere Editorial Studio — Creator Ad 9:16*: vertical 1080×1920 30 fps, 32.03 s, native Premiere H.264/AAC master, QC passed (−15.6 LUFS, −3.8 dBTP), packaged relocatable, zero offline media, Review Room v1 at port 8768.

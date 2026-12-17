@@ -1,6 +1,8 @@
 # Premiere Editorial Studio
 
 **A local-first, continuously learning editorial workflow for Adobe Premiere Pro 2026.**  
+
+**Public repository:** [github.com/daydreamingprince/premiere-editorial-studio](https://github.com/daydreamingprince/premiere-editorial-studio) · **First public release:** [v0.2.0 with both finished demo masters attached](https://github.com/daydreamingprince/premiere-editorial-studio/releases/tag/v0.2.0)
 Drop raw material in `unedited/<project>/`, let an AI editor make a real first pass in Premiere, deliver a self-contained bundle under `finished/<project>/`, then review and refine the cut together through anchored comments on a private local web page.
 
 ## First real demo delivery — *The Long Way*
