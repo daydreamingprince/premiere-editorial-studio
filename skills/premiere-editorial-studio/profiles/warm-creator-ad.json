@@ -1,0 +1,132 @@
+{
+  "schema_version": 1,
+  "id": "warm-creator-ad",
+  "name": "Warm Aspirational Creator Ad",
+  "version": "0.1.0",
+  "status": "seeded_from_one_observed_reference",
+  "lane": "vertical-creator-ad",
+  "format": {
+    "aspect_ratio": "9:16",
+    "resolution": [
+      1080,
+      1920
+    ],
+    "fps_policy": "source",
+    "color_mode": "SDR",
+    "max_duration_s": 90
+  },
+  "use_when": [
+    "Direct-response creator/product spot with a relatable problem, a visible mechanism, and an emotional payoff",
+    "Footage includes a presenter or voiceover plus supporting screen/UI/lifestyle assets",
+    "Priority is high mute comprehension with one memorable action"
+  ],
+  "narrative": {
+    "pattern": [
+      "relatable confession or tension",
+      "name the pain in concrete terms",
+      "turn toward a better way",
+      "show desired outcomes before features",
+      "mechanism: what the user provides and receives",
+      "visible proof of the work",
+      "release/emotional payoff",
+      "one unmistakable call to action"
+    ],
+    "questions_by_act": [
+      "What is this?",
+      "Can I relate?",
+      "What changes for me?",
+      "How does it work?",
+      "Do I believe it?",
+      "What do I do now?"
+    ],
+    "notes": "Compress the problem; spend time on payoff and proof. Product can appear early as a story object, not necessarily as a logo card."
+  },
+  "pace": {
+    "guidance": "Alternate tension and release. Dense hook montage with varied shot lengths; slow down to let the core explanation breathe; hold a continuous proof shot while internal UI changes provide motion; give scenic or emotional breathing room before the CTA.",
+    "avoid": "Metronomic cuts, uniform flashiness, dead air, or holding a static face while claiming a feature with no visible change."
+  },
+  "visual": {
+    "subject_hierarchy": "Eyes/face sharp, background depth intentional. Compose negative space for title overlays.",
+    "coverage": [
+      "wide context",
+      "medium portrait",
+      "extreme close-up for realization",
+      "tactile macro inserts (keys, hands, screen)",
+      "screen/UI proof",
+      "aspirational location payoff if truthful and available"
+    ],
+    "cutting": "Hard cuts on words, actions, gestures or beats. Use inserts and floating cards to carry lists instead of leaving a talking head static.",
+    "grade": "Warm amber practical interiors, neutral daylight presenter, brighter warm payoff. Keep skin tones natural across acts."
+  },
+  "typography": {
+    "spoken_captions": {
+      "enabled": true,
+      "style": "compact white sans with subtle shadow, lower-centre, short word groups synced to speech",
+      "accent": "single warm gold for key concept words",
+      "requirements": [
+        "readable at phone size",
+        "inside safe areas",
+        "never cover eyes/mouth or key UI proof",
+        "sufficient dwell time"
+      ]
+    },
+    "hero_titles": {
+      "enabled": true,
+      "use": "brief bursts for identity, turns, emotional words or the CTA",
+      "examples": [
+        "mixed bold sans + italic serif for a personal confession",
+        "oversized word for the turn",
+        "one-word cards on black/white for emphasis"
+      ],
+      "requirement": "Text completes its entrance before exit; match motion weight to tone."
+    },
+    "explainers": {
+      "style": "dark rounded UI cards or floating thumbnails in negative space near presenter",
+      "use": "Show concrete prompts or assets while keeping the face clear."
+    },
+    "cta": {
+      "style": "single memorable keyword in oversized golden uppercase with a contrasting human lead-in; repeat exact keyword in spoken caption and voiceover",
+      "action": "one clear next step"
+    }
+  },
+  "color": {
+    "palette": [
+      "warm amber",
+      "natural neutral daylight",
+      "sun-warmed gold payoff",
+      "white type",
+      "gold accent"
+    ],
+    "avoid": "Applying gold captions to every project or letting accent color be the only contrast mechanism."
+  },
+  "sound": {
+    "music": "continuous, controlled-energy bed with noticeable arc; choose licensed/user-supplied track",
+    "voice": "dialogue primary, clean and intelligible",
+    "sfx": "motivated tactile/UI/title whooshes or hits, especially on turns and emphasis; density follows energy",
+    "mastering": "start from platform target; default guardrail true peak <= -1 dBTP. Reference measured -14.3 LUFS/-0.3 dBTP is an observation, not a clipping target."
+  },
+  "motion": {
+    "density": "medium-high in hook and CTA, lower during explanation/proof",
+    "principles": [
+      "motion motivated by meaning or UI action",
+      "ease with anticipation/deceleration",
+      "never let kinetic text obscure essential footage",
+      "keep proof legible before layering decoration"
+    ],
+    "3d": "optional depth/cutout/3D title only where it clarifies or elevates a moment; not required for identity."
+  },
+  "avoid": [
+    "copying Reference 001 fonts, palette or wording verbatim",
+    "constant flashing or caption animation fatigue",
+    "gold text on bright low-contrast backgrounds",
+    "claims without visible proof",
+    "unlicensed music or presenting generated footage as real",
+    "hot/clipped peaks or low-bitrate delivery"
+  ],
+  "provenance": {
+    "source": "docs/research/reference-001-teardown.md",
+    "evidence_type": "one user-supplied public social ad, visually sampled and audio-measured; no listening pass, no audience-performance data",
+    "confidence": "medium for observed traits; low for generalization",
+    "approval": "User approved the approach and the vertical creator-ad lane; treat detailed rules as editable hypotheses until real project review comments calibrate them."
+  }
+}

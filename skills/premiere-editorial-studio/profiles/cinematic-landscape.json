@@ -1,0 +1,96 @@
+{
+  "schema_version": 1,
+  "id": "cinematic-landscape",
+  "name": "Cinematic Landscape",
+  "version": "0.1.0",
+  "status": "starter_profile_needs_reference_calibration",
+  "lane": "cinematic-landscape",
+  "format": {
+    "aspect_ratio": "16:9",
+    "resolution": [
+      3840,
+      2160
+    ],
+    "fps_policy": "source",
+    "color_mode": "SDR",
+    "supported_source_max": "Do not fabricate 4K detail from 1080p sources; choose actual master resolution from source/deliverable truthfully"
+  },
+  "use_when": [
+    "Cinematic brand films, travel/event aftermovies, documentary portraits, launch films, premium technology stories",
+    "Landscape composition is primary and visual atmosphere carries part of the story"
+  ],
+  "narrative": {
+    "pattern": [
+      "strong opening image or sound that establishes a world and question",
+      "patient build through specific, truthful details",
+      "turn or escalation",
+      "emotional or visual peak",
+      "restrained resolution that echoes the opening"
+    ],
+    "questions_by_act": [
+      "Where/what/why should I feel this?",
+      "What is changing?",
+      "What does it mean?"
+    ],
+    "notes": "Let captured moments breathe; do not force a problem-solution ad structure. Confirm story intent from brief/references."
+  },
+  "pace": {
+    "guidance": "Longer setups and holds than the creator-ad lane, varied by content density and music phrasing. Cut on action, eye-line, emotion or musical accent rather than constant tempo.",
+    "avoid": "Slow automatically equals cinematic; lingering on weak shots, uniform drone montages, or cutting before a beautiful moment lands."
+  },
+  "visual": {
+    "composition": "Landscape-aware wide/close contrast, negative space, depth layers, leading lines, deliberate camera movement. Protect the emotional subject in frame.",
+    "coverage": [
+      "establishing wide",
+      "human-scale medium/close",
+      "detail/texture inserts",
+      "movement or transition shots"
+    ],
+    "grade": "Intentional restrained palette chosen per story/brand; protect skin tones; match shots; do not apply a generic teal-orange look by default."
+  },
+  "typography": {
+    "spoken_captions": {
+      "enabled": "optional_by_brief",
+      "style": "restrained, minimal, readable; avoid covering the cinematic image unless captions are requested or accessibility requires them"
+    },
+    "titles": {
+      "style": "restrained hierarchy, generous spacing, purposeful entrance/exit",
+      "use": "chapter, location, emotional phrase or end title only when it adds meaning"
+    },
+    "cta": {
+      "style": "brief-specific; avoid unsolicited hard-sell overlays on atmospheric pieces"
+    }
+  },
+  "color": {
+    "palette": "story-driven; begin from neutral, consistent correction and intentional contrast",
+    "avoid": "random LUT stacking, heavy grain to disguise weak footage, crushed shadows hiding detail"
+  },
+  "sound": {
+    "music": "licensed track or original score shaped to emotional arc; music may breathe and leave space",
+    "voice": "natural, intimate, well-leveled; room tone preserved where appropriate",
+    "sfx": "selective diegetic/sound-design accents that add tactility and scale; avoid stock whoosh on every cut",
+    "mastering": "per platform; default guardrail true peak <= -1 dBTP"
+  },
+  "motion": {
+    "density": "low to medium, motivated by camera or story",
+    "principles": [
+      "simplicity and restraint",
+      "transitions from motivated action or match cut, not decoration",
+      "title/3D integration must respect depth, light and grain"
+    ],
+    "3d": "optional for title cards, product visualisations or seamless world extensions; only with verified render/provenance."
+  },
+  "avoid": [
+    "generic slow-motion + drone + orchestral cliché with no story",
+    "unlicensed music",
+    "over-italicized small type",
+    "fake film grain/bars that harm clarity",
+    "inventing a ‘cinematic’ rule without user reference or review evidence"
+  ],
+  "provenance": {
+    "source": "Approved design §14.1; no specific landscape reference video analyzed yet",
+    "evidence_type": "editorial craft baseline derived from user request and quality research",
+    "confidence": "low for specific look; high for general restraint/composition principles",
+    "approval": "User approved cinematic landscape as a first-class lane. Await user-supplied references/review comments to calibrate a named look."
+  }
+}
