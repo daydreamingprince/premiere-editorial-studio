@@ -4,13 +4,13 @@
 
 A 34.16-second cinematic 16:9 short about presence. The opening sunrise and original title lead into a mountain road, a lone hiker, open water and a golden sunset before returning to dawn. This is a brand-neutral demo film for Premiere Editorial Studio — not a client campaign and not a claim of human performance.
 
-![THE LONG WAY opening title rendered by Premiere](</Users/prince/Documents/deepseek-video-editor/docs/assets/where-day-begins-title.jpg>)
+![THE LONG WAY opening title rendered by Premiere](<../../../docs/assets/where-day-begins-title.jpg>)
 
-![Lone hiker and ASR-timed caption rendered by Premiere](</Users/prince/Documents/deepseek-video-editor/docs/assets/where-day-begins-hiker.jpg>)
+![Lone hiker and ASR-timed caption rendered by Premiere](<../../../docs/assets/where-day-begins-hiker.jpg>)
 
-![Sailing shot with phrase caption rendered by Premiere](</Users/prince/Documents/deepseek-video-editor/docs/assets/where-day-begins-sailing.jpg>)
+![Sailing shot with phrase caption rendered by Premiere](<../../../docs/assets/where-day-begins-sailing.jpg>)
 
-![End card rendered by Premiere](</Users/prince/Documents/deepseek-video-editor/docs/assets/where-day-begins-endcard.jpg>)
+![End card rendered by Premiere](<../../../docs/assets/where-day-begins-endcard.jpg>)
 
 ## Delivered release 2 — corrected 24p master
 
@@ -60,7 +60,7 @@ Footage was downloaded from Coverr's public CDN for this demo after user approva
 
 ## Reproducible recipe
 
-Tracked source recipes live in [`examples/demos/where-the-day-begins/`](</Users/prince/Documents/deepseek-video-editor/examples/demos/where-the-day-begins/>): narration lines, opening/end title forge specs, score generator, final 24p assembly plan and review manifest. Footage is not tracked; re-download from the table above into the project raw folder.
+Tracked source recipes live in [`examples/demos/where-the-day-begins/`](<../../../examples/demos/where-the-day-begins/>): narration lines, opening/end title forge specs, score generator, final 24p assembly plan and review manifest. Footage is not tracked; re-download from the table above into the project raw folder.
 
 1. `studio inspect where-the-day-begins --json` → eight stock clips, suffixed hashes, probes.
 2. `studio transcribe ... --origin generated --model base.en` → local word/segment evidence (faster-whisper 1.2.1, ctranslate2 4.9.3, PyAV pinned <17 to avoid decoder incompatibility).
@@ -78,4 +78,4 @@ The first real assembly derived its sequence format from the first listed clip �
 
 The four stills above were extracted from the actual delivered Premiere master, not from offline mockups. Mockup composites were used only during design to check contrast before export. The first draft remains review version1; final review version2 is the delivered 24p master.
 
-Tracked specs: [`opening-title.json`](</Users/prince/Documents/deepseek-video-editor/examples/demos/where-the-day-begins/opening-title.json>) · [`end-card.json`](</Users/prince/Documents/deepseek-video-editor/examples/demos/where-the-day-begins/end-card.json>) · [`assembly-plan-24p.json`](</Users/prince/Documents/deepseek-video-editor/examples/demos/where-the-day-begins/assembly-plan-24p.json>).
+Tracked specs: [`opening-title.json`](<../../../examples/demos/where-the-day-begins/opening-title.json>) · [`end-card.json`](<../../../examples/demos/where-the-day-begins/end-card.json>) · [`assembly-plan-24p.json`](<../../../examples/demos/where-the-day-begins/assembly-plan-24p.json>).

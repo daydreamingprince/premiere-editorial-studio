@@ -4,9 +4,9 @@
 
 A 32.03-second vertical 9:16 concept commercial for Premiere Editorial Studio. Warm, tactile scenes of writing and focused creative work give way to a confident hero walking toward camera, then a darkened payoff: **Your story, finished.** It is a disclosed concept demo, not a claim of a shipped commercial campaign or a human performance.
 
-![Hook frame rendered by Premiere](</Users/prince/Documents/deepseek-video-editor/docs/assets/creator-ad-hook.jpg>)
-![Brand reveal rendered by Premiere](</Users/prince/Documents/deepseek-video-editor/docs/assets/creator-ad-brand.jpg>)
-![Payoff end card rendered by Premiere](</Users/prince/Documents/deepseek-video-editor/docs/assets/creator-ad-endcard.jpg>)
+![Hook frame rendered by Premiere](<../../../docs/assets/creator-ad-hook.jpg>)
+![Brand reveal rendered by Premiere](<../../../docs/assets/creator-ad-brand.jpg>)
+![Payoff end card rendered by Premiere](<../../../docs/assets/creator-ad-endcard.jpg>)
 
 ## Delivered release 1
 
@@ -17,8 +17,8 @@ A 32.03-second vertical 9:16 concept commercial for Premiere Editorial Studio. W
 - **Packaged project SHA-256:** `0d954a02404defa49477846f1489631875ffe6bc140c43adf920ae0221235b64`.
 - **Relocation verified:** copied finished folder to `/tmp/ve-ad-relocated`; opened its project in Premiere; `check_offline_media` returned `offlineCount: 0`; active sequence reported 1080×1920-class 3 video / 4 audio tracks; packaged hash matched manifest.
 
-![Premiere vertical timeline and reframed opening](</Users/prince/Documents/deepseek-video-editor/docs/assets/creator-ad-premiere.webp>)
-![Relocated packaged project open in Premiere](</Users/prince/Documents/deepseek-video-editor/docs/assets/creator-ad-relocated.webp>)
+![Premiere vertical timeline and reframed opening](<../../../docs/assets/creator-ad-premiere.webp>)
+![Relocated packaged project open in Premiere](<../../../docs/assets/creator-ad-relocated.webp>)
 
 ## Creative structure
 
@@ -56,7 +56,7 @@ Coverr clips downloaded from public CDN after approval to source free online foo
 | Student studying at her home office | https://coverr.co/videos/coverr-student-studying-at-her-home-office-6133 | `f5b8634d2be00c70b14ececfcf446f4414ef3656b67a497ee5da6379dfd83f56` |
 | A man walks into a street and looks around confidently | https://coverr.co/videos/coverr-a-man-walks-into-a-street-and-looks-around-confidently-492 | `711766c9add6…` (full digest in project inventory) |
 
-Additional downloaded exploration clips (trader laptop, conference room, and the cinematic film's unused candidates) are not in this delivered edit. Local Georgia Bold Italic and Arial Bold raster fonts are recorded by path/hash in overlay manifests and are not redistributed. Tracked recipes: [`examples/demos/creator-ad-demo`](</Users/prince/Documents/deepseek-video-editor/examples/demos/creator-ad-demo/>).
+Additional downloaded exploration clips (trader laptop, conference room, and the cinematic film's unused candidates) are not in this delivered edit. Local Georgia Bold Italic and Arial Bold raster fonts are recorded by path/hash in overlay manifests and are not redistributed. Tracked recipes: [`examples/demos/creator-ad-demo`](<../../../examples/demos/creator-ad-demo/>).
 
 ## Review focus
 
