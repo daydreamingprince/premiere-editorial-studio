@@ -13,6 +13,7 @@ from .errors import StudioError, ValidationError
 from .inventory import inspect_project
 from .lessons import append_lesson, list_lessons
 from .review import ReviewStore
+from .runtime import runtime_status
 from .server import create_server
 from .workspace import Workspace, doctor
 
@@ -82,6 +83,10 @@ def _parser() -> argparse.ArgumentParser:
     p_resolve.add_argument("--note", default=None)
     p_resolve.add_argument("--wontfix", action="store_true")
     _add_json_flag(p_resolve)
+    p_runtime = sub.add_parser("runtime", help="Truthful capability/runtime status (never mutates Premiere)")
+    runtime_sub = p_runtime.add_subparsers(dest="runtime_command", required=True, metavar="action")
+    p_runtime_status = runtime_sub.add_parser("status", help="Show local Premiere install and verified capability boundary")
+    _add_json_flag(p_runtime_status)
     return parser
 
 
@@ -287,6 +292,19 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _run_lesson(ws, args)
         if args.command == "review":
             return _run_review(ws, args)
+        if args.command == "runtime":
+            report = runtime_status()
+            if args.as_json:
+                print(json.dumps(report, ensure_ascii=False, indent=2))
+            else:
+                pr = report["premiere"]
+                print(f"Premiere: {'installed ' + str(pr['version']) if pr['installed'] else 'not found'}")
+                print("Computer Use: host-tool-only (not verifiable by CLI)")
+                print("Automatic timeline editing: NOT YET RUNTIME-VERIFIED")
+                print("Review Room / inspect / analyze: implemented locally")
+                for warning in report["warnings"]:
+                    print(f"  warning: {warning}")
+            return 0
         parser.error(f"Unknown command: {args.command}")
     except StudioError as exc:
         print(f"studio: {exc}", file=sys.stderr)
