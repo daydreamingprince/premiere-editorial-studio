@@ -6,6 +6,8 @@ __pycache__/
 *.pyo
 .pytest_cache/
 .DS_Store
+unedited/
+finished/
 node_modules/
 dist/
 build/

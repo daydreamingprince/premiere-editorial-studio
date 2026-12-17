@@ -57,3 +57,13 @@ User approved Approach B, use of their Premiere Pro 2026 via Computer Use, and e
 ## Cleanup / rollback
 
 The bridge was installed for evaluation; it remains available for the next approved editing session. To fully roll back: remove `~/Library/Application Support/Adobe/CEP/extensions/MCPBridgeCEP`; delete `PlayerDebugMode` from the `com.adobe.CSXS.9`…`.15` domains (they were unset before); remove `~/.premiere-mcp-bridge`; remove `/tmp/ve-premiere-bridge`, `/tmp/premiere-mcp-bridge`, `/tmp/ve-premiere-spike`. Restart Premiere after removing the panel. No Claude Desktop configuration was touched.
+## Shipped CLI automation validation (same day, follow-up)
+
+After implementing `studio.bridge.PremiereBridge` and `studio.assembly`, the toolkit itself was validated against a fresh disposable project `/tmp/ve-premiere-auto/Studio Auto.prproj` created via Computer Use, with telemetry still disabled.
+
+- Isolated workspace `/tmp/ve-studio-auto-workspace`, project `auto-demo`, two copied original synthetic clips under `unedited/auto-demo/footage/`. Plan `assembly.json` lists both full-length shots in order. `.gitignore` now excludes `unedited/` and `finished/` from this product repository.
+- `studio assemble auto-demo --plan assembly.json --dry-run --json` probed 2.2 s + 2.0 s = 4.2 s and wrote no state.
+- `STUDIO_BRIDGE_CLI=/tmp/ve-premiere-bridge/node_modules/.bin/premiere-pro-mcp ./bin/studio bridge status --json` reported bridge `adobe-premiere-pro-mcp` 1.3.0, connected, open project `Studio Auto.prproj`.
+- `./bin/studio --root /tmp/ve-studio-auto-workspace assemble auto-demo --plan /tmp/ve-studio-auto-workspace/assembly.json --project-file '/tmp/ve-premiere-auto/Studio Auto.prproj' --json` returned success true, saved true, readback_verified true, sequence id `37266697-751a-438e-ac68-5f909f5b1083`, 4.2 s, 540×960, shots shot-a (2.2 s) then shot-b (2.0 s). Project window screenshot in repo `docs/assets/premiere-auto-assembly.webp` visibly shows the clips on V1/A1 and Program monitor displaying shot-a.
+- Receipt written at `/tmp/ve-studio-auto-workspace/.studio/projects/auto-demo/versions/assembly.json`.
+- This validates shipped **append-only full-length ordered assembly** only. Source in/out trims, razor/ripple, overlays/titles/captions, color, audio mix and automatically opening/creating the staging project remain future work/Computer Use operations.

@@ -48,6 +48,12 @@ def runtime_status(apps_dir: Path | str | None = None, bridge_cli: Path | str | 
             "analyze": {"implemented": True, "offline": True, "asr": False},
             "brief_profiles_lessons": {"implemented": True, "offline": True},
             "review_room": {"implemented": True, "offline": True},
+            "premiere_assembly": {
+                "implemented": True,
+                "verified_in_disposable_spike": True,
+                "requires": "Approved pinned bridge configured via STUDIO_BRIDGE_CLI and an already-open expected staging project for live execution; dry-run works offline.",
+                "supported": ["import shots", "create sequence from ordered full-length clips", "read back structure", "save project"],
+            },
             "premiere_timeline_editing": {
                 "implemented": False,
                 "verified": False,

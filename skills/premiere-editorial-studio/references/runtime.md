@@ -14,7 +14,8 @@
 - The initial Premiere process had no visible document window until **File → New Project…** was invoked through accessibility. Be prepared to use the native New Project dialog and inspect its screenshot: Adobe's dialog exposes little accessibility text, so Computer Use uses window screenshots/coordinates for it.
 - The user's existing open work was not enumerated as a project: the sandbox project was created only in `/tmp`. Later CUA operations should first inspect the current project title and never mutate an unrelated project.
 - **Runtime route verified in a disposable spike:** the pinned MIT CEP bridge connected to Premiere 26.0.0, imported two synthetic clips, created a 4.2 s 540×960 sequence from them, read back both clips at 0–2.2 s and 2.2–4.2 s, and saved. Computer Use then exported it natively from the Export workspace (H.264/AAC MP4, 4.200 s); ffprobe and extracted frames confirmed the actual file. Full evidence and cleanup notes: repo `docs/development/runtime-spike.md`.
-- **The toolkit does not yet ship a general timeline executor.** Only the spike operations above are verified; arbitrary cuts/trims/titles/captions/grades/audio automation remains untested. Use Computer Use for those operations or report the gap. Bridge export required a user `.epr` (none installed); native Export via Computer Use worked with Match Source H.264.
+- **Shipped append-only assembly adapter is live-verified:** `studio bridge status` and `studio assemble <project> --plan <plan.json> --project-file <already-open staging .prproj>` now drive the pinned bridge through the toolkit's own stdlib MCP client, with telemetry forced off. The live run on `Studio Auto.prproj` imported original synthetic inputs, created `Automated Two-Shot Assembly` (4.2 s, 540×960), verified readback of both clips' names/order/start/end/durations and saved only after verification. Receipt: `.studio/projects/<project>/versions/assembly.json`.
+- **Automation scope is deliberately narrow.** Assembly uses each source clip's full duration appended in order on Video 1 with linked audio. Source trims/ranges, razor/ripple, transitions/effects/grades, titles/captions, audio mixing and multi-track composition are NOT yet automated by the toolkit; use Computer Use for those operations or report the gap. Bridge export requires a user `.epr` (none installed); native Export via Computer Use worked with Match Source H.264.
 - Local FFmpeg/FFprobe evidence pipeline (`studio inspect`, `studio analyze`, loudness/scene/silence/contact sheets) is implemented and unit-tested on synthetic media. Local review workbench is implemented and browser-verified.
 
 ## Optional bridge candidate
@@ -53,3 +54,14 @@ Second candidate/benchmark: `leancoderkavy/premiere-pro-mcp@1.33.0` (MIT) has ta
 ## Required honesty
 
 If the bridge/UXP/CUA path cannot complete a native timeline edit, the correct outcome is a clearly reported partial/blocked run — never a fabricated Premiere receipt or an FFmpeg file masquerading as finished.
+## Assembly plan contract (v0.2 verified route)
+
+```json
+{"schema_version":1,"sequence_name":"Automated Two-Shot Assembly","shots":[{"source":"footage/shot-a.mp4"},{"source":"footage/shot-b.mp4"}]}
+```
+
+- Sources are paths relative to `unedited/<project>/` and must resolve inside it. Trims/ranges/unknown shot fields are rejected with a clear message rather than silently ignored.
+- Before any mutation the adapter calls `verify_premiere_connection` and refuses unless the open project's resolved path exactly matches `--project-file`. It also requires the pinned bridge executable via `STUDIO_BRIDGE_CLI` or `--bridge-cli`.
+- Dry run: `studio assemble <project> --plan plan.json --dry-run --json` probes durations/dimensions with FFprobe without touching Premiere or creating state.
+- Live: `studio assemble <project> --plan plan.json --project-file '/abs/staging.prproj' --json`. The staging project must already be open in Premiere. A readback mismatch raises and never calls `save_project`. The toolkit does not create/open projects automatically yet — that bootstrap uses Computer Use.
+- Export, delivery packaging and visual/audio editing beyond ordered assembly remain separate operations.

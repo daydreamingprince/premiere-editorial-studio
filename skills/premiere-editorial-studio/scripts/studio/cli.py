@@ -2,12 +2,15 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 from typing import Any, Sequence
 
 from . import __version__
 from .analysis import analyze_project
+from .assembly import assemble_in_premiere, plan_summary
+from .bridge import BridgeError, PremiereBridge
 from .brief import default_brief, load_brief, load_profile, save_brief
 from .errors import StudioError, ValidationError
 from .inventory import inspect_project
@@ -87,6 +90,21 @@ def _parser() -> argparse.ArgumentParser:
     runtime_sub = p_runtime.add_subparsers(dest="runtime_command", required=True, metavar="action")
     p_runtime_status = runtime_sub.add_parser("status", help="Show local Premiere install and verified capability boundary")
     _add_json_flag(p_runtime_status)
+    p_bridge = sub.add_parser("bridge", help="Optional approved Premiere bridge operations")
+    bridge_sub = p_bridge.add_subparsers(dest="bridge_command", required=True, metavar="action")
+    p_bridge_status = bridge_sub.add_parser("status", help="Connect read-only and report bridge/Premiere/project state")
+    p_bridge_status.add_argument("--bridge-cli", default=None, help="Path to pinned bridge executable (or set STUDIO_BRIDGE_CLI)")
+    p_bridge_status.add_argument("--temp-dir", default=None)
+    _add_json_flag(p_bridge_status)
+    p_assemble = sub.add_parser("assemble", help="Assemble ordered full-length shots into an open, expected staging project")
+    p_assemble.add_argument("project")
+    p_assemble.add_argument("--plan", required=True, type=Path, help="Assembly plan JSON")
+    p_assemble.add_argument("--project-file", default=None, type=Path, help="Exact path of the already-open staging .prproj")
+    p_assemble.add_argument("--bridge-cli", default=None)
+    p_assemble.add_argument("--temp-dir", default=None)
+    p_assemble.add_argument("--dry-run", action="store_true", help="Validate/probe plan offline without touching Premiere")
+    p_assemble.add_argument("--no-save", action="store_true", help="Do not save project after verified readback")
+    _add_json_flag(p_assemble)
     return parser
 
 
@@ -267,6 +285,57 @@ def _run_review(ws: Workspace, args: argparse.Namespace) -> int:
     raise ValidationError("Unknown review action.")
 
 
+def _bridge_from_args(args: argparse.Namespace, *, timeout: float = 120.0) -> PremiereBridge:
+    temp_dir = getattr(args, "temp_dir", None) or os.environ.get("PREMIERE_TEMP_DIR") or "/tmp/premiere-mcp-bridge"
+    chosen = getattr(args, "bridge_cli", None) or os.environ.get("STUDIO_BRIDGE_CLI")
+    if not chosen:
+        raise BridgeError("No bridge configured. Pass --bridge-cli or set STUDIO_BRIDGE_CLI to an approved pinned executable.")
+    path = Path(chosen).expanduser()
+    if not path.is_file():
+        raise BridgeError(f"Bridge executable does not exist: {path}")
+    command = [str(path)] if os.access(path, os.X_OK) else ["node", str(path)]
+    return PremiereBridge(command, temp_dir=temp_dir, request_timeout=timeout)
+
+
+def _run_bridge(args: argparse.Namespace) -> int:
+    if args.bridge_command == "status":
+        with _bridge_from_args(args, timeout=35.0) as bridge:
+            connection = bridge.verify_connection(timeout=30.0)
+            report = {"schema_version": 1, "bridge": bridge.server_info, "connection": connection, "telemetry_env_forced_off": True}
+        if args.as_json:
+            print(json.dumps(report, ensure_ascii=True, indent=2))
+        else:
+            project = connection.get("project") or {}
+            print(f"Bridge: {bridge.server_info.get('name')} {bridge.server_info.get('version')}")
+            print(f"Premiere: {(connection.get('premiere') or {}).get('version')} · status {connection.get('status')}")
+            print(f"Open project: {project.get('name')} ({project.get('path')})")
+        return 0
+    raise ValidationError("Unknown bridge action.")
+
+
+def _run_assemble(ws: Workspace, args: argparse.Namespace) -> int:
+    if args.dry_run:
+        summary = plan_summary(ws, args.project, args.plan)
+        if args.as_json:
+            print(json.dumps(summary, ensure_ascii=True, indent=2))
+        else:
+            print(f"Assembly dry run — {summary['sequence_name']} ({summary['project']})")
+            for i, shot in enumerate(summary["shots"], 1):
+                print(f"  {i:02d} {shot['source']} · {shot['duration_s']:.2f}s · {shot['width']}×{shot['height']}")
+            print(f"  Total {summary['total_duration_s']:.2f}s · no Premiere changes made")
+        return 0
+    if args.project_file is None:
+        raise ValidationError("Live assembly needs --project-file pointing to the already-open staging .prproj, or use --dry-run.")
+    with _bridge_from_args(args, timeout=120.0) as bridge:
+        result = assemble_in_premiere(ws, args.project, args.plan, bridge=bridge, expected_project=args.project_file, save=not args.no_save)
+    if args.as_json:
+        print(json.dumps(result, ensure_ascii=True, indent=2))
+    else:
+        print(f"Assembled and read-back-verified: {result['sequence']['name']} · {result['sequence']['duration_s']:.2f}s · {len(result['shots'])} shots · saved={result['saved']}")
+        print(f"Receipt: {result['receipt_path']}")
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = _parser()
     try:
@@ -293,6 +362,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _run_lesson(ws, args)
         if args.command == "review":
             return _run_review(ws, args)
+        if args.command == "bridge":
+            return _run_bridge(args)
+        if args.command == "assemble":
+            return _run_assemble(ws, args)
         if args.command == "runtime":
             report = runtime_status()
             if args.as_json:

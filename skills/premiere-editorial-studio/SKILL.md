@@ -125,6 +125,9 @@ After the first real review, record scoped lessons. See [learning.md](references
 | Purpose | Command |
 |---|---|
 | Environment check (read-only) | `./bin/studio doctor --json` |
+| Bridge live status (read-only, approved pinned binary) | `STUDIO_BRIDGE_CLI=<path> ./bin/studio bridge status --json` |
+| Dry-run ordered assembly | `./bin/studio assemble <project> --plan <plan.json> --dry-run --json` |
+| Append full-length shots into already-open staging project | `./bin/studio assemble <project> --plan <plan.json> --project-file <expected.prproj> --json` |
 | Inventory raw folder | `./bin/studio inspect <project> --json` |
 | Local meters/contacts/evidence | `./bin/studio analyze <project> --json` |
 | Brief | `./bin/studio brief <project> --init --json` |
