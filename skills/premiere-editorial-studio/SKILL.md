@@ -128,6 +128,8 @@ After the first real review, record scoped lessons. See [learning.md](references
 |---|---|
 | Environment check (read-only) | `./bin/studio doctor --json` |
 | Bridge live status (read-only, approved pinned binary) | `STUDIO_BRIDGE_CLI=<path> ./bin/studio bridge status --json` |
+| Optional local ASR (needs approved speech extra/model) | `./bin/studio transcribe <project> --audio <relative-media> --model base --json` |
+| Compile timed words → cues/SRT/VTT and optional forged captions | `./bin/studio caption <project> --from transcript.json --font <licensed.ttf> [--render] --json` |
 | Forge alpha title/caption overlay (optional Pillow extra) | `./bin/studio forge <project> --spec overlay.json --json` |
 | Dry-run ordered assembly | `./bin/studio assemble <project> --plan <plan.json> --dry-run --json` |
 | Append or place trimmed/gapped/layered shots into open staging project | `./bin/studio assemble <project> --plan <plan.json> --project-file <expected.prproj> --json` (schema 2 for ranges/gaps/layers) |

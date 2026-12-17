@@ -8,6 +8,7 @@ from typing import Any
 
 from .inventory import inspect_project
 from .media import require_binary
+from .transcribe import speech_capability
 from .util import atomic_write_json, utc_now
 from .workspace import Workspace
 
@@ -129,7 +130,7 @@ def analyze_project(ws: Workspace, project: str) -> dict[str, Any]:
         "capabilities": {
             "ffprobe": {"available": bool(ffprobe)},
             "ffmpeg": {"available": bool(ffmpeg)},
-            "asr": {"available": False, "reason": "No local transcription backend is configured in the core toolkit. Supply a transcript or enable an approved speech adapter."},
+            "asr": speech_capability(),
         },
         "warnings": notes,
         "notes": ["Scene times and silence spans are technical candidates, not editorial cuts or proof of speech quality."],

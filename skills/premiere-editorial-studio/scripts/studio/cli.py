@@ -12,6 +12,7 @@ from .analysis import analyze_project
 from .assembly import assemble_in_premiere, load_assembly_plan, plan_summary
 from .bridge import BridgeError, PremiereBridge
 from .brief import default_brief, load_brief, load_profile, save_brief
+from .captions import build_caption_cues, cues_to_overlay_spec, to_srt, to_vtt
 from .delivery import package_delivery
 from .errors import CapabilityError, StudioError, ValidationError
 from .forge import render_overlay, validate_overlay_spec
@@ -20,8 +21,9 @@ from .lessons import append_lesson, list_lessons
 from .qc import inspect_export
 from .review import ReviewStore
 from .runtime import runtime_status
+from .transcribe import transcribe_project
 from .server import create_server
-from .util import atomic_write_json
+from .util import atomic_write_json, atomic_write_text, slugify
 from .workspace import Workspace, doctor
 
 
@@ -138,6 +140,22 @@ def _parser() -> argparse.ArgumentParser:
     p_forge.add_argument("project")
     p_forge.add_argument("--spec", required=True, type=Path, help="Overlay JSON spec")
     _add_json_flag(p_forge)
+    p_transcribe = sub.add_parser("transcribe", help="Optional local ASR into evidence/transcript.json (requires approved faster-whisper extra)")
+    p_transcribe.add_argument("project")
+    p_transcribe.add_argument("--audio", required=True, help="Audio/video path relative to unedited/<project>/")
+    p_transcribe.add_argument("--model", default="base", help="Local faster-whisper model name (weights may download on first use)")
+    p_transcribe.add_argument("--language", default=None)
+    p_transcribe.add_argument("--device", default="cpu"); p_transcribe.add_argument("--compute-type", default="int8")
+    _add_json_flag(p_transcribe)
+    p_caption = sub.add_parser("caption", help="Compile timed words to grouped caption cues, SRT/VTT and optional forged alpha overlay")
+    p_caption.add_argument("project")
+    p_caption.add_argument("--from", dest="from_file", required=True, type=Path, help="Transcript JSON with words[{word,start_s,end_s}] or raw words list")
+    p_caption.add_argument("--font", required=True, help="Licensed local font file for caption styling")
+    p_caption.add_argument("--font-size", type=int, default=27); p_caption.add_argument("--color", default="#f4eadbff"); p_caption.add_argument("--background", default="#0c0b0ad9"); p_caption.add_argument("--no-background", action="store_true")
+    p_caption.add_argument("--width", type=int, default=1080); p_caption.add_argument("--height", type=int, default=1920); p_caption.add_argument("--fps", type=float, default=30.0)
+    p_caption.add_argument("--max-words", type=int, default=3); p_caption.add_argument("--max-chars", type=int, default=24); p_caption.add_argument("--pause-gap", type=float, default=0.30); p_caption.add_argument("--min-duration", type=float, default=0.45)
+    p_caption.add_argument("--bottom-margin-px", type=float, default=120.0); p_caption.add_argument("--max-width-px", type=float, default=None); p_caption.add_argument("--render", action="store_true", help="Also forge ProRes alpha overlay from compiled cues (needs Pillow)")
+    _add_json_flag(p_caption)
     return parser
 
 
@@ -420,6 +438,38 @@ def _run_forge(ws: Workspace, args: argparse.Namespace) -> int:
     return 0
 
 
+def _run_transcribe(ws: Workspace, args: argparse.Namespace) -> int:
+    evidence = transcribe_project(ws, args.project, args.audio, backend=None, model_name=args.model, language=args.language, device=args.device, compute_type=args.compute_type)
+    if args.as_json: print(json.dumps(evidence, ensure_ascii=True, indent=2))
+    else: print(f"Transcribed {len(evidence['words'])} word(s), language {evidence['language']} → .studio/projects/{args.project}/evidence/transcript.json")
+    return 0
+
+
+def _run_caption(ws: Workspace, args: argparse.Namespace) -> int:
+    try: raw = json.loads(args.from_file.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc: raise ValidationError(f"Could not read transcript input: {exc}") from exc
+    if isinstance(raw, dict): words = raw.get("words"); total = raw.get("duration_s") or None
+    elif isinstance(raw, list): words = raw; total = None
+    else: raise ValidationError("Transcript input must be a words list or an object containing words.")
+    cues = build_caption_cues(words, max_words=args.max_words, max_chars=args.max_chars, pause_gap_s=args.pause_gap, min_duration_s=args.min_duration, total_duration_s=total)
+    state = ws.ensure_state(args.project); out_dir = state / "work" / "captions"; out_dir.mkdir(parents=True, exist_ok=True)
+    atomic_write_text(out_dir / "captions.srt", to_srt(cues)); atomic_write_text(out_dir / "captions.vtt", to_vtt(cues)); atomic_write_json(out_dir / "cues.json", {"schema_version": 1, "project": args.project, "cues": cues})
+    result: dict[str, Any] = {"success": True, "project": args.project, "cues": cues, "srt": "work/captions/captions.srt", "vtt": "work/captions/captions.vtt", "cues_json": "work/captions/cues.json"}
+    if args.render:
+        style: dict[str, Any] = {"font": args.font, "font_size": args.font_size, "color": args.color, "background_radius": 12, "padding_x": 16, "padding_y": 9, "bottom_margin_px": args.bottom_margin_px, "fade_in_s": 0.04, "fade_out_s": 0.04, "scale_from": 0.98, "shadow": True, "shadow_blur": 2, "shadow_offset_y": 2}
+        if not args.no_background: style["background"] = args.background
+        if args.max_width_px is not None: style["max_width_px"] = args.max_width_px
+        spec = cues_to_overlay_spec(cues, name=f"{args.project} — Word Captions", width=args.width, height=args.height, fps=args.fps, style=style)
+        overlay_dir = state / "work" / "overlays" / f"{slugify(args.project, 'project')}-word-captions"; manifest = render_overlay(spec, overlay_dir)
+        rel_dir = overlay_dir.relative_to(state).as_posix(); manifest["premiere"]["suggested_plan_shot"]["source"] = f"{rel_dir}/overlay.mov"; atomic_write_json(overlay_dir / "manifest.json", manifest); result["overlay"] = manifest; result["overlay_spec"] = spec
+    if args.as_json: print(json.dumps(result, ensure_ascii=True, indent=2))
+    else:
+        print(f"Compiled {len(cues)} caption cue(s) → .studio/projects/{args.project}/work/captions/captions.srt / .vtt")
+        if args.render: print(f"Forged alpha captions → .studio/projects/{args.project}/{result['overlay']['premiere']['suggested_plan_shot']['source']}")
+        else: print("Add --render (with Pillow) to forge the alpha overlay.")
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = _parser()
     try:
@@ -456,6 +506,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _run_deliver(ws, args)
         if args.command == "forge":
             return _run_forge(ws, args)
+        if args.command == "transcribe":
+            return _run_transcribe(ws, args)
+        if args.command == "caption":
+            return _run_caption(ws, args)
         if args.command == "runtime":
             report = runtime_status()
             if args.as_json:
