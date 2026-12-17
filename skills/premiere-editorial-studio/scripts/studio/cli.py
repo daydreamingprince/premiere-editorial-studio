@@ -144,12 +144,13 @@ def _parse_value(raw: str) -> Any:
 
 def _run_brief(ws: Workspace, args: argparse.Namespace) -> int:
     path = ws.state_dir(args.project) / "brief.json"
+    should_write = bool(args.set)
     if args.init:
         if path.is_file():
             brief = load_brief(ws, args.project)
         else:
             brief = default_brief(args.project)
-            save_brief(ws, args.project, brief)
+            should_write = True
     else:
         if path.is_file():
             brief = load_brief(ws, args.project)
@@ -165,7 +166,7 @@ def _run_brief(ws: Workspace, args: argparse.Namespace) -> int:
         if key not in brief or key in {"project", "schema_version", "created_at", "updated_at"}:
             raise ValidationError(f"Brief field '{key}' cannot be set by this command.")
         brief[key] = _parse_value(value)
-    if args.set or args.init:
+    if should_write:
         save_brief(ws, args.project, brief)
         brief = load_brief(ws, args.project)
     if args.as_json:
