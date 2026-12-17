@@ -27,7 +27,7 @@ class CliAutomationTests(unittest.TestCase):
             make_video(src / "footage" / "b.mp4", duration=0.8, fps=10, width=160, height=90)
             plan = root / "plan.json"; plan.write_text(json.dumps({"schema_version": 1, "sequence_name": "CLI Cut", "shots": [{"source": "footage/a.mp4"}, {"source": "footage/b.mp4"}]}), encoding="utf-8")
             project_file = root / "Stage.prproj"; log = root / "calls.jsonl"
-            structure = {"success": True, "data": {"name": "CLI Cut", "id": "seq-1", "durationSeconds": 2.0, "width": 160, "height": 90, "videoTracks": [{"index": 0, "clips": [{"name": "a.mp4", "start": 0.0, "end": 1.2, "duration": 1.2}, {"name": "b.mp4", "start": 1.2, "end": 2.0, "duration": 0.8}]}]}}
+            structure = {"success": True, "data": {"name": "CLI Cut", "id": "seq-1", "durationSeconds": 2.0, "width": 160, "height": 90, "videoTracks": [{"index": 0, "clips": [{"name": "a.mp4", "start": 0.0, "end": 1.2, "duration": 1.2, "inPoint": 0.0, "outPoint": 1.2}, {"name": "b.mp4", "start": 1.2, "end": 2.0, "duration": 0.8, "inPoint": 0.0, "outPoint": 0.8}]}]}}
             env = {"FAKE_OPEN_PROJECT": str(project_file), "FAKE_BRIDGE_CALL_LOG": str(log), "FAKE_STRUCTURE_JSON": json.dumps(structure)}
             with mock.patch.dict(os.environ, env, clear=False):
                 code, out, err = self.invoke(["--root", str(root), "bridge", "status", "--bridge-cli", FAKE, "--json"])

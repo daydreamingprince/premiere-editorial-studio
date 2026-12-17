@@ -52,7 +52,7 @@ def runtime_status(apps_dir: Path | str | None = None, bridge_cli: Path | str | 
                 "implemented": True,
                 "verified_in_disposable_spike": True,
                 "requires": "Approved pinned bridge configured via STUDIO_BRIDGE_CLI and an already-open expected staging project for live execution; dry-run works offline.",
-                "supported": ["import shots", "create sequence from ordered full-length clips", "read back structure", "save project"],
+                "supported": ["import unique shots", "create footage-derived sequence", "clear scratch template", "batch place full/trimmed ranges on single or layered tracks with gaps and audio-link control", "verify video/audio readback including source ranges", "save project only after readback"],
             },
             "premiere_timeline_editing": {
                 "implemented": False,

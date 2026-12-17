@@ -129,7 +129,7 @@ After the first real review, record scoped lessons. See [learning.md](references
 | Environment check (read-only) | `./bin/studio doctor --json` |
 | Bridge live status (read-only, approved pinned binary) | `STUDIO_BRIDGE_CLI=<path> ./bin/studio bridge status --json` |
 | Dry-run ordered assembly | `./bin/studio assemble <project> --plan <plan.json> --dry-run --json` |
-| Append full-length shots into already-open staging project | `./bin/studio assemble <project> --plan <plan.json> --project-file <expected.prproj> --json` |
+| Append or place trimmed/gapped/layered shots into open staging project | `./bin/studio assemble <project> --plan <plan.json> --project-file <expected.prproj> --json` (schema 2 for ranges/gaps/layers) |
 | Measure actual exported file | `./bin/studio qc <export.mp4> [--expected-width N --expected-height N --expected-fps F --expected-duration S --target-lufs L] --json` |
 | Package verified self-contained delivery | `./bin/studio deliver <project> --export <master.mp4> --project-file <final.prproj> --plan <plan.json> [--caption <sidecar>] [qc options] --json` |
 | Inventory raw folder | `./bin/studio inspect <project> --json` |

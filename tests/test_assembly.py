@@ -32,8 +32,8 @@ class AssemblyTests(unittest.TestCase):
         self.structure = {"success": True, "tool": "get_sequence_structure", "data": {
             "name": "Test Assembly", "id": "seq-fake-1", "durationSeconds": 2.0, "width": 160, "height": 90,
             "videoTracks": [{"index": 0, "name": "Video 1", "clipCount": 2, "clips": [
-                {"name": "a.mp4", "start": 0.0, "end": 1.2, "duration": 1.2},
-                {"name": "b.mp4", "start": 1.2, "end": 2.0, "duration": 0.8},
+                {"name": "a.mp4", "start": 0.0, "end": 1.2, "duration": 1.2, "inPoint": 0.0, "outPoint": 1.2},
+                {"name": "b.mp4", "start": 1.2, "end": 2.0, "duration": 0.8, "inPoint": 0.0, "outPoint": 0.8},
             ]}], "audioTracks": []}}
 
     def tearDown(self) -> None: self.tmp.cleanup()
@@ -49,7 +49,7 @@ class AssemblyTests(unittest.TestCase):
         self.assertEqual([s["source"] for s in loaded["shots"]], ["footage/a.mp4", "footage/b.mp4"])
         self.assertTrue(all(Path(s["resolved_source"]).is_file() for s in loaded["shots"]))
         for bad in [
-            {"schema_version": 2, "sequence_name": "x", "shots": [{"source": "footage/a.mp4"}]},
+            {"schema_version": 3, "sequence_name": "x", "shots": [{"source": "footage/a.mp4"}]},
             {"schema_version": 1, "sequence_name": "", "shots": [{"source": "footage/a.mp4"}]},
             {"schema_version": 1, "sequence_name": "x", "shots": []},
             {"schema_version": 1, "sequence_name": "x", "shots": [{"source": "../outside.mp4"}]},
