@@ -1,0 +1,134 @@
+{
+  "title": "Premiere Editorial Studio — Creator Ad 9:16",
+  "duration": 32.033333,
+  "fps": 30,
+  "width": 1080,
+  "height": 1920,
+  "cuts": [
+    {
+      "id": "cut_01",
+      "label": "Hook — the pen",
+      "start": 0,
+      "end": 4.267,
+      "role": "hook",
+      "source": "Coverr — Writing in a diary",
+      "description": "Tight warm overhead of a hand writing in a ruled notebook. Reframed to fill 9:16 natively with Motion scale 178 and horizontal position 469."
+    },
+    {
+      "id": "cut_02",
+      "label": "Study break",
+      "start": 4.267,
+      "end": 9.9,
+      "role": "relatability",
+      "source": "Coverr — Student studying at her home office",
+      "description": "Seated creator typing in a warm lamp-lit room with plant and notes. Native reframing scale 178, x position 249 keeps face and hands in frame."
+    },
+    {
+      "id": "cut_03",
+      "label": "Brand reveal",
+      "start": 9.9,
+      "end": 16.767,
+      "role": "reveal",
+      "source": "Coverr — A man walks into a street and looks around confidently",
+      "description": "Confident hero walking toward camera in blue/green daylight. Frosted dark amber brand lockup appears 9.9–12.767; narration introduces Premiere Editorial Studio."
+    },
+    {
+      "id": "cut_04",
+      "label": "Pin the note",
+      "start": 16.767,
+      "end": 25.6,
+      "role": "proof",
+      "source": "Coverr — Writing in a diary (later range)",
+      "description": "Returns to close-up note-taking for pause/pin/review/lesson lines. Reframed scale 178, x position 469."
+    },
+    {
+      "id": "cut_05",
+      "label": "Your story, finished",
+      "start": 25.6,
+      "end": 32.033,
+      "role": "cta",
+      "source": "Coverr — A man walks into a street and looks around confidently (later range)",
+      "description": "Hero faces camera as the closing line lands; darkened ivory/gold end card enters at 29.067 over the continuing picture."
+    }
+  ],
+  "effects": [
+    {
+      "id": "fx_captions",
+      "label": "Bold vertical word-group captions",
+      "kind": "caption",
+      "start": 0.05,
+      "end": 29,
+      "target_id": "cut_01",
+      "layer": "V2",
+      "note": "23 short phrase cards forged as ProRes 4444 alpha from local faster-whisper base.en segments; sentence-cased, 50 px cream bold sans on dark warm pill, bottom-margin 250 px for social safe zones. SRT/VTT sidecars delivered."
+    },
+    {
+      "id": "fx_lockup",
+      "label": "Brand lockup — Premiere Editorial Studio",
+      "kind": "title",
+      "start": 9.9,
+      "end": 12.767,
+      "target_id": "cut_03",
+      "layer": "V3",
+      "note": "Rounded translucent warm-dark scrim with amber eyebrow, ivory Georgia italic brand and supporting line. Forge safe-area validated."
+    },
+    {
+      "id": "fx_endcard",
+      "label": "CTA — Your story, finished.",
+      "kind": "title",
+      "start": 29.067,
+      "end": 31.967,
+      "target_id": "cut_05",
+      "layer": "V3",
+      "note": "Warm-dark wash over hero, amber studio eyebrow, two-line ivory/gold italic serif payoff, rule, human-led craft line and transparent synthetic/score concept-demo disclosure."
+    },
+    {
+      "id": "fx_vo",
+      "label": "Synthetic female narrator — Samantha",
+      "kind": "sound",
+      "start": 0,
+      "end": 32,
+      "layer": "A2",
+      "note": "macOS speech synthesis, eight original lines at rate 176. Disclosed on end card. ASR recovered the full message from final export."
+    },
+    {
+      "id": "fx_score",
+      "label": "Original upbeat warm plucks & pads — D major, 100 bpm",
+      "kind": "music",
+      "start": 0,
+      "end": 32,
+      "layer": "A3",
+      "note": "Procedural NumPy score: brighter arpeggios, additive pads/plucks, sub bass and reverb. Review caught an incomplete first score render in the outro; regenerated and re-exported before delivery."
+    }
+  ],
+  "markers": [
+    {
+      "time": 0.45,
+      "label": "Hook narration begins over writing close-up"
+    },
+    {
+      "time": 4.267,
+      "label": "Cut · notebook → creator at desk"
+    },
+    {
+      "time": 9.9,
+      "label": "Brand reveal on confident hero walk"
+    },
+    {
+      "time": 12.767,
+      "label": "Brand card clears; product promise lines continue"
+    },
+    {
+      "time": 16.767,
+      "label": "Cut · hero → tactile note-taking montage"
+    },
+    {
+      "time": 25.6,
+      "label": "Cut · closing hero and final line"
+    },
+    {
+      "time": 29.067,
+      "label": "End card enters after final caption clears"
+    }
+  ]
+}

@@ -110,6 +110,7 @@ def _parser() -> argparse.ArgumentParser:
     p_assemble.add_argument("--temp-dir", default=None)
     p_assemble.add_argument("--dry-run", action="store_true", help="Validate/probe plan offline without touching Premiere")
     p_assemble.add_argument("--no-save", action="store_true", help="Do not save project after verified readback")
+    p_assemble.add_argument("--sequence-preset", type=Path, default=None, help="Optional installed Premiere .sqpreset to create an explicit format (e.g. vertical) instead of seeding from the first clip")
     _add_json_flag(p_assemble)
     p_qc = sub.add_parser("qc", help="Measure an actual export: streams, geometry, cadence, peak/loudness, lenses")
     p_qc.add_argument("video", type=Path)
@@ -379,7 +380,7 @@ def _run_assemble(ws: Workspace, args: argparse.Namespace) -> int:
     if args.project_file is None:
         raise ValidationError("Live assembly needs --project-file pointing to the already-open staging .prproj, or use --dry-run.")
     with _bridge_from_args(args, timeout=120.0) as bridge:
-        result = assemble_in_premiere(ws, args.project, args.plan, bridge=bridge, expected_project=args.project_file, save=not args.no_save)
+        result = assemble_in_premiere(ws, args.project, args.plan, bridge=bridge, expected_project=args.project_file, save=not args.no_save, sequence_preset=args.sequence_preset)
     if args.as_json:
         print(json.dumps(result, ensure_ascii=True, indent=2))
     else:

@@ -16,6 +16,12 @@ A 34.16-second cinematic 16:9 short assembled from licensed Coverr footage, orig
 
 > **Status: v0.2 local demo milestone.** The studio now takes a real licensed-footage project through evidence, local speech transcription, word-timed captions, alpha title/caption forge, trimmed/gapped/layered picture + independent audio tracks in Premiere Pro 2026, native export, measured QC, self-contained delivery and anchored review. *The Long Way* release 2 is delivered locally as `technically_verified_awaiting_human_review`; automated technical checks and exported-audio ASR pass, but human watching/listening and a vertical creator-ad demo are still pending. No external FFmpeg render is ever presented as the Premiere master. See [demo evidence](docs/demos/where-the-day-begins/README.md) and [What works today](#what-works-today).
 
+## Second delivered demo — vertical creator-ad
+
+![Premiere Editorial Studio — vertical brand lockup rendered by Premiere](docs/assets/creator-ad-brand.jpg)
+
+A 32.03-second **1080×1920 30 fps** concept commercial for the studio itself: real licensed footage reframed inside Premiere with native Motion scale/position, 23 ASR-timed short caption cards, frosted brand lockup, end-card payoff, synthetic female narrator and original upbeat procedural score. Native H.264/AAC export, QC passed, packaged relocatable with zero offline media, published to [local review room](http://127.0.0.1:8768). [Full evidence and review prompts](docs/demos/creator-ad-demo/README.md).
+
 ## Why this exists
 
 AI video tooling often produces a disposable first draft or locks creators into one template. This project treats editing as a craft with an **operating system**:
@@ -76,6 +82,7 @@ Default agreement: **`autonomous_then_review`**. For a clear request, proceed wi
 | Local ASR backend (`faster-whisper`) | **Installed with user approval + live-verified.** Local faster-whisper 1.2.1, tiny.en/base.en models. On original synthetic speech and the generated demo narration it recovered the intended words with timings; final exported mix recovered all 75 words. No audio uploaded. [live ASR and caption evidence](docs/development/speech-caption-boundary.md). |
 | Independent audio lanes + real multi-layer editorial delivery | **Implemented + live demo:** schema 2 audio-only placements on separate A tracks, automatic addition of missing scratch lanes, audio/video/overlay readback, native 24p master, SRT/VTT sidecars, QC, release archive and zero-offline relocation. [The Long Way](docs/demos/where-the-day-begins/README.md). |
 | Vertical 9:16 creator-ad real-footage demo, automated colour grade/transitions/effects, automatic creative decisions, automatic project creation, automatic dependency discovery, per-glyph/3D motion | **Not yet implemented or not yet demonstrated** — use Computer Use or author specs manually for unsupported operations; next milestones, do not claim otherwise |
+| Native Motion finishing + explicit format presets | **Implemented + live-verified:** schema-2 `finishing` applies Premiere Motion scale/rotation/opacity/position to placed clip IDs, verifies requested properties applied, records receipt; `--sequence-preset` uses installed `.sqpreset`. Delivered vertical 9:16 ad used native 178% scale and per-shot x positions on five clips. |
 | Independent GitHub publication | Git repository initialised on feature branch with local commits only; no remote/push yet |
 
 ## Quick start (this workspace)

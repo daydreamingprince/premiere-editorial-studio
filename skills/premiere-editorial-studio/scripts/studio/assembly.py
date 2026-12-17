@@ -11,7 +11,7 @@ from .media import probe_media
 from .util import atomic_write_json, utc_now
 from .workspace import Workspace
 
-ALLOWED_PLAN_KEYS = {"schema_version", "sequence_name", "shots"}
+ALLOWED_PLAN_KEYS = {"schema_version", "sequence_name", "shots", "finishing"}
 ALLOWED_SHOT_KEYS = {1: {"source"}, 2: {"source", "origin", "media_type", "source_in_s", "source_out_s", "timeline_start_s", "track", "link_audio"}}
 
 
@@ -83,7 +83,32 @@ def load_assembly_plan(ws: Workspace, project: str, plan: dict[str, Any] | Path 
                 if media_type == "audio" and shot["link_audio"]: raise ValidationError(f"shots[{index}].link_audio is not applicable to audio-only placements; track is the destination audio-track index.")
                 norm["link_audio"] = shot["link_audio"]
         normalized_shots.append(norm)
-    return {"schema_version": version, "sequence_name": name.strip(), "shots": normalized_shots}
+    finishing = data.get("finishing") or []
+    if version != 2 and finishing: raise ValidationError("finishing adjustments require schema_version 2.")
+    if not isinstance(finishing, list): raise ValidationError("finishing must be a list.")
+    normalized_finishing: list[dict[str, Any]] = []
+    for index, adjustment in enumerate(finishing):
+        if not isinstance(adjustment, dict): raise ValidationError(f"finishing[{index}] must be an object.")
+        unknown = set(adjustment) - {"shot", "scale", "position", "rotation", "opacity"}
+        if unknown: raise ValidationError(f"finishing[{index}] has unsupported fields: {', '.join(sorted(unknown))}")
+        shot_index = adjustment.get("shot"); n = len(normalized_shots)
+        if isinstance(shot_index, bool) or not isinstance(shot_index, int) or shot_index < 1 or shot_index > n: raise ValidationError(f"finishing[{index}].shot must be a video shot index from 1 to {n}.")
+        if normalized_shots[shot_index - 1].get("media_type", "video") != "video": raise ValidationError(f"finishing[{index}] targets an audio-only shot; Motion properties require video.")
+        norm_adj: dict[str, Any] = {"shot": shot_index}
+        for key, low, high in (("scale", 1.0, 1000.0), ("rotation", -360.0, 360.0), ("opacity", 0.0, 100.0)):
+            if adjustment.get(key) is not None:
+                value = _finite_number(adjustment[key], f"finishing[{index}].{key}")
+                if value < low or value > high: raise ValidationError(f"finishing[{index}].{key} must be between {low} and {high}.")
+                norm_adj[key] = value
+        if adjustment.get("position") is not None:
+            pos = adjustment["position"]
+            if not isinstance(pos, dict) or not pos or set(pos) - {"x", "y"}: raise ValidationError(f"finishing[{index}].position must contain x and/or y pixel coordinates.")
+            norm_adj["position"] = {axis: _finite_number(pos[axis], f"finishing[{index}].position.{axis}") for axis in ("x", "y") if axis in pos}
+        if len(norm_adj) == 1: raise ValidationError(f"finishing[{index}] specifies no adjustments.")
+        normalized_finishing.append(norm_adj)
+    targets = [item["shot"] for item in normalized_finishing]
+    if len(targets) != len(set(targets)): raise ValidationError("finishing may target each shot at most once.")
+    return {"schema_version": version, "sequence_name": name.strip(), "shots": normalized_shots, "finishing": normalized_finishing}
 
 
 def plan_summary(ws: Workspace, project: str, plan: dict[str, Any] | Path | str) -> dict[str, Any]:
@@ -120,7 +145,7 @@ def plan_summary(ws: Workspace, project: str, plan: dict[str, Any] | Path | str)
     total = max((shot["timeline_end_s"] for shot in shots), default=0.0)
     route = "import_media -> add_to_timeline_batch (trim/gap/layer placement) -> get_sequence_structure readback -> save_project" if requires_batch else "import_media -> create_sequence_from_clips -> get_sequence_structure readback -> save_project"
     notes = ["Schema 2 supports half-open source ranges [source_in_s, source_out_s), explicit timeline_start_s gaps, video layer tracks and independent audio-only placements (media_type=audio; track indexes audio tracks). Same-track overlaps are rejected."] if requires_batch else ["Verified append-only route uses each source clip's full duration; no trims, effects or titles are automated here."]
-    return {"success": True, "dry_run": True, "project": project, "schema_version": version, "sequence_name": normalized["sequence_name"], "shots": shots, "total_duration_s": round(total, 6), "requires_batch_route": requires_batch, "route": route, "notes": notes}
+    return {"success": True, "dry_run": True, "project": project, "schema_version": version, "sequence_name": normalized["sequence_name"], "shots": shots, "total_duration_s": round(total, 6), "finishing": normalized["finishing"], "requires_batch_route": requires_batch, "route": route, "notes": notes}
 
 
 def _close(a: Any, b: Any, tolerance: float) -> bool:
@@ -135,13 +160,13 @@ def _clip_ids_by_track(payload: dict[str, Any], kind: str) -> dict[int, list[dic
     return result
 
 
-def _verify_readback(readback: dict[str, Any], summary: dict[str, Any], *, requires_batch: bool, tolerance: float) -> list[str]:
+def _verify_readback(readback: dict[str, Any], summary: dict[str, Any], *, requires_batch: bool, tolerance: float, check_native_dimensions: bool = True) -> list[str]:
     problems: list[str] = []; shots = summary["shots"]; total_expected = summary["total_duration_s"]
     if not _close(readback.get("durationSeconds"), total_expected, max(tolerance, 0.1)): problems.append(f"sequence duration is {readback.get('durationSeconds')}s, expected {total_expected:.3f}s")
     video_shots = [shot for shot in shots if shot.get("media_type", "video") == "video"]
     if not video_shots: problems.append("plan has no video shots to establish sequence picture")
     dims = (video_shots[0].get("width"), video_shots[0].get("height")) if video_shots else (None, None)
-    if dims[0] and dims[1] and readback.get("width") and readback.get("height") and (readback.get("width"), readback.get("height")) != dims: problems.append(f"sequence dimensions {readback.get('width')}x{readback.get('height')} differ from first video shot {dims[0]}x{dims[1]}")
+    if check_native_dimensions and dims[0] and dims[1] and readback.get("width") and readback.get("height") and (readback.get("width"), readback.get("height")) != dims: problems.append(f"sequence dimensions {readback.get('width')}x{readback.get('height')} differ from first video shot {dims[0]}x{dims[1]}")
     expected_video: dict[int, list[dict[str, Any]]] = {}
     for shot in video_shots: expected_video.setdefault(shot["track"], []).append(shot)
     for track, expected in sorted(expected_video.items()): expected.sort(key=lambda s: s["timeline_start_s"])
@@ -172,7 +197,11 @@ def _verify_readback(readback: dict[str, Any], summary: dict[str, Any], *, requi
     return problems
 
 
-def assemble_in_premiere(ws: Workspace, project: str, plan: dict[str, Any] | Path | str, *, bridge: PremiereBridge, expected_project: Path | str, save: bool = True) -> dict[str, Any]:
+def assemble_in_premiere(ws: Workspace, project: str, plan: dict[str, Any] | Path | str, *, bridge: PremiereBridge, expected_project: Path | str, save: bool = True, sequence_preset: Path | str | None = None) -> dict[str, Any]:
+    preset: Path | None = None
+    if sequence_preset is not None:
+        preset = Path(sequence_preset).expanduser().resolve(strict=False)
+        if not preset.is_file() or preset.suffix.lower() != ".sqpreset": raise ValidationError(f"Sequence preset must be an existing .sqpreset file: {sequence_preset}")
     expected = Path(expected_project).expanduser().resolve(strict=False); status = bridge.verify_connection(); opened = (status.get("project") or {}).get("path")
     if not opened: raise BridgeError("Refusing to edit: no project is open in the connected Premiere instance.")
     actual = Path(opened).expanduser().resolve(strict=False)
@@ -186,10 +215,13 @@ def assemble_in_premiere(ws: Workspace, project: str, plan: dict[str, Any] | Pat
         if not ident: raise BridgeError(f"Premiere did not return a project item id for {Path(source).name}.")
         imported[source] = str(ident)
     if summary["requires_batch_route"]:
-        first_video = next(shot for shot in shots if shot.get("media_type", "video") == "video")
-        created = bridge.invoke("create_sequence_from_clips", {"clipIds": [imported[first_video["resolved_source"]]], "name": summary["sequence_name"]})
-        created_data = created.get("data") if isinstance(created.get("data"), dict) else created; sequence_id = created_data.get("sequenceId") if isinstance(created_data, dict) else None
-        if not sequence_id: raise BridgeError(f"Premiere did not confirm scratch sequence creation: {created}")
+        if preset is not None:
+            created = bridge.invoke("create_sequence", {"name": summary["sequence_name"], "presetPath": str(preset)})
+        else:
+            first_video = next(shot for shot in shots if shot.get("media_type", "video") == "video")
+            created = bridge.invoke("create_sequence_from_clips", {"clipIds": [imported[first_video["resolved_source"]]], "name": summary["sequence_name"]})
+        created_data = created.get("data") if isinstance(created.get("data"), dict) else created; sequence_id = (created_data.get("sequenceId") or created_data.get("id")) if isinstance(created_data, dict) else None
+        if not sequence_id: raise BridgeError(f"Premiere did not confirm sequence creation: {created}")
         tracks_payload = bridge.invoke("list_sequence_tracks", {"sequenceId": sequence_id})
         original_ids: list[str] = []
         for kind in ("video", "audio"):
@@ -224,8 +256,24 @@ def assemble_in_premiere(ws: Workspace, project: str, plan: dict[str, Any] | Pat
     structure_payload = bridge.invoke("get_sequence_structure", {"sequenceId": sequence_id})
     readback = structure_payload.get("data") if isinstance(structure_payload.get("data"), dict) else structure_payload
     tolerance = max(0.08, min(0.25, summary["total_duration_s"] * 0.02))
-    problems = _verify_readback(readback, summary, requires_batch=summary["requires_batch_route"], tolerance=tolerance)
+    problems = _verify_readback(readback, summary, requires_batch=summary["requires_batch_route"], tolerance=tolerance, check_native_dimensions=preset is None)
     if problems: raise BridgeError("Premiere timeline readback did not match the assembly plan; project was not saved: " + "; ".join(problems))
+    finishing_receipt: list[dict[str, Any]] = []
+    if summary.get("finishing"):
+        actual_video = _clip_ids_by_track(readback, "video"); clip_for_shot: dict[int, dict[str, Any]] = {}; expected_video: dict[int, list[dict[str, Any]]] = {}
+        for item in shots:
+            if item.get("media_type", "video") == "video": expected_video.setdefault(item["track"], []).append(item)
+        for track, items in expected_video.items():
+            actual_track = sorted(actual_video.get(track, []), key=lambda c: float(c.get("start", 0)))
+            for shot, clip in zip(sorted(items, key=lambda s: s["timeline_start_s"]), actual_track): clip_for_shot[shot["index"]] = clip
+        for adjustment in summary["finishing"]:
+            shot = next(s for s in shots if s["index"] == adjustment["shot"]); clip = clip_for_shot.get(shot["index"]); clip_id = clip.get("nodeId") if clip else None
+            if not clip_id: raise BridgeError(f"Could not resolve placed clip id for finishing shot {shot['index']}; project was not saved.")
+            properties = {key: adjustment[key] for key in ("opacity", "scale", "rotation", "position") if key in adjustment}
+            applied = bridge.invoke("set_clip_properties", {"clipId": clip_id, "properties": properties})
+            applied_map = applied.get("applied") or {}
+            if not applied.get("success") or any(applied_map.get(key) is not True for key in properties): raise BridgeError(f"Premiere did not apply motion finishing to shot {shot['index']}; project was not saved: {applied}")
+            finishing_receipt.append({"shot": shot["index"], "name": clip.get("name"), "clip_id": clip_id, "requested": properties, "applied": applied.get("applied")})
     saved = False
     if save:
         bridge.invoke("save_project", {}); saved = True
@@ -233,7 +281,7 @@ def assemble_in_premiere(ws: Workspace, project: str, plan: dict[str, Any] | Pat
         "success": True, "generated_at": utc_now(), "project": project, "premiere_project": str(expected), "saved": saved, "readback_verified": True,
         "sequence": {"id": sequence_id, "name": readback.get("name", summary["sequence_name"]), "duration_s": float(readback.get("durationSeconds")), "width": readback.get("width"), "height": readback.get("height")},
         "shots": [{"index": shot["index"], "source": shot["source"], "origin": shot.get("origin", "source"), "media_type": shot.get("media_type", "video"), "name": Path(shot["source"]).name, "project_item_id": imported[shot["resolved_source"]], "duration_s": shot["clip_duration_s"], "source_duration_s": shot["duration_s"], "source_in_s": shot["source_in_s"], "source_out_s": shot["source_out_s"], "track": shot["track"], "timeline_start_s": shot["timeline_start_s"], "timeline_end_s": shot["timeline_end_s"], "link_audio": shot["link_audio"]} for shot in shots],
-        "route": summary["route"], "bridge": {"name": (getattr(bridge, "server_info", {}) or {}).get("name"), "version": (getattr(bridge, "server_info", {}) or {}).get("version")}, "readback": readback,
+        "finishing": finishing_receipt, "route": summary["route"], "sequence_preset": str(preset) if preset else None, "bridge": {"name": (getattr(bridge, "server_info", {}) or {}).get("name"), "version": (getattr(bridge, "server_info", {}) or {}).get("version")}, "readback": readback,
     }
     state = ws.ensure_state(project); receipt = state / "versions" / "assembly.json"; atomic_write_json(receipt, result); result["receipt_path"] = str(receipt)
     return result

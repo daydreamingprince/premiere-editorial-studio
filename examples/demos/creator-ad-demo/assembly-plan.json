@@ -1,0 +1,128 @@
+{
+  "schema_version": 2,
+  "sequence_name": "Premiere Editorial Studio — Creator Ad 9x16",
+  "shots": [
+    {
+      "source": "footage/writing-diary.mp4",
+      "origin": "source",
+      "source_in_s": 2,
+      "source_out_s": 6.25,
+      "timeline_start_s": 0,
+      "track": 0,
+      "link_audio": false
+    },
+    {
+      "source": "footage/study-at-home.mp4",
+      "origin": "source",
+      "source_in_s": 4,
+      "source_out_s": 9.65,
+      "timeline_start_s": 4.25,
+      "track": 0,
+      "link_audio": false
+    },
+    {
+      "source": "footage/city-confidence.mp4",
+      "origin": "source",
+      "source_in_s": 7.8,
+      "source_out_s": 14.65,
+      "timeline_start_s": 9.9,
+      "track": 0,
+      "link_audio": false
+    },
+    {
+      "source": "footage/writing-diary.mp4",
+      "origin": "source",
+      "source_in_s": 8.8,
+      "source_out_s": 17.65,
+      "timeline_start_s": 16.75,
+      "track": 0,
+      "link_audio": false
+    },
+    {
+      "source": "footage/city-confidence.mp4",
+      "origin": "source",
+      "source_in_s": 8.8,
+      "source_out_s": 15.2,
+      "timeline_start_s": 25.6,
+      "track": 0,
+      "link_audio": false
+    },
+    {
+      "source": "work/overlays/creator-ad-demo-word-captions/overlay.mov",
+      "origin": "generated",
+      "timeline_start_s": 0,
+      "track": 1,
+      "link_audio": false
+    },
+    {
+      "source": "work/overlays/premiere-editorial-studio-brand-lockup/overlay.mov",
+      "origin": "generated",
+      "timeline_start_s": 9.9,
+      "track": 2,
+      "link_audio": false
+    },
+    {
+      "source": "work/overlays/your-story-finished-ad-end-card/overlay.mov",
+      "origin": "generated",
+      "timeline_start_s": 29.05,
+      "track": 2,
+      "link_audio": false
+    },
+    {
+      "source": "work/audio/narration.wav",
+      "origin": "generated",
+      "media_type": "audio",
+      "track": 1,
+      "timeline_start_s": 0
+    },
+    {
+      "source": "work/audio/score.wav",
+      "origin": "generated",
+      "media_type": "audio",
+      "track": 2,
+      "timeline_start_s": 0
+    }
+  ],
+  "finishing": [
+    {
+      "shot": 1,
+      "scale": 178,
+      "position": {
+        "x": 469,
+        "y": 960
+      }
+    },
+    {
+      "shot": 2,
+      "scale": 178,
+      "position": {
+        "x": 249,
+        "y": 960
+      }
+    },
+    {
+      "shot": 3,
+      "scale": 178,
+      "position": {
+        "x": 540,
+        "y": 960
+      }
+    },
+    {
+      "shot": 4,
+      "scale": 178,
+      "position": {
+        "x": 469,
+        "y": 960
+      }
+    },
+    {
+      "shot": 5,
+      "scale": 178,
+      "position": {
+        "x": 540,
+        "y": 960
+      }
+    }
+  ]
+}

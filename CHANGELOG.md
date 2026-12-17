@@ -1,5 +1,11 @@
 # Changelog
 
+## Second demo: vertical creator-ad + native Motion finishing — 2026-12-17
+
+- Delivered *Premiere Editorial Studio — Creator Ad 9:16*: vertical 1080×1920 30 fps, 32.03 s, native Premiere H.264/AAC master, QC passed (−15.6 LUFS, −3.8 dBTP), packaged relocatable, zero offline media, Review Room v1 at port 8768.
+- Added explicit `--sequence-preset` assembly using installed Premiere .sqpreset and schema-2 `finishing` entries for native Motion scale/rotation/opacity/position, with applied-property verification and receipts.
+- Caught incomplete procedural music tail via per-segment energy measurement before delivery; corrected generator and re-exported. Added original upbeat 100 bpm score, new synthetic female narration, 23 vertical ASR-derived captions and forged brand/end-card overlays.
+
 ## First delivered demo + live local speech — 2026-12-17
 
 - Delivered *The Long Way*, a real licensed-footage 34.16 s cinematic 16:9 demo through the complete studio: Coverr stock intake, synthetic narration, original procedural score, local faster-whisper transcription, phrase-aware captions + SRT/VTT, forged ProRes titles/end card, 12-placement Premiere assembly with readback, native export, measured QC, release packaging and Review Room v2.
