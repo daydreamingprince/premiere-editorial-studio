@@ -25,7 +25,34 @@ def _normalize_words(words: Any) -> list[dict[str, Any]]:
     return normalized
 
 
-def build_caption_cues(words: list[dict[str, Any]], *, max_words: int = 3, max_chars: int = 24, max_duration_s: float = 2.6, pause_gap_s: float = 0.30, min_duration_s: float = 0.45, total_duration_s: float | None = None) -> list[dict[str, Any]]:
+def _balanced_chunks(words: list[dict[str, Any]], max_words: int, max_chars: int) -> list[list[dict[str, Any]]]:
+    n = len(words); full = " ".join(w["word"] for w in words); k = max(1, math.ceil(n / max_words), math.ceil(len(full) / max_chars))
+    if k >= n: return [[w] for w in words]
+    base, rem = divmod(n, k); chunks: list[list[dict[str, Any]]] = []; offset = 0
+    for index in range(k):
+        size = base + (1 if index >= k - rem else 0); chunks.append(words[offset:offset + size]); offset += size
+    return chunks
+
+
+def _phrase_groups(words: list[dict[str, Any]], segments: list[dict[str, Any]]) -> list[list[dict[str, Any]]]:
+    boundaries: list[tuple[float, float]] = []
+    for index, segment in enumerate(segments):
+        if not isinstance(segment, dict): raise ValidationError(f"segments[{index}] must be an object.")
+        seg_start = _finite(segment.get("start_s"), f"segments[{index}].start_s"); seg_end = _finite(segment.get("end_s"), f"segments[{index}].end_s")
+        if seg_start < 0 or seg_end <= seg_start: raise ValidationError(f"segments[{index}] has invalid timing.")
+        boundaries.append((seg_start, seg_end))
+    boundaries.sort(); groups: list[list[dict[str, Any]]] = []; pointer = 0
+    for seg_start, seg_end in boundaries:
+        group: list[dict[str, Any]] = []
+        while pointer < len(words) and words[pointer]["start_s"] < seg_end + 0.021:
+            if words[pointer]["end_s"] >= seg_start - 0.051: group.append(words[pointer])
+            pointer += 1
+        if group: groups.append(group)
+    if pointer < len(words): groups.append(words[pointer:])
+    return groups
+
+
+def build_caption_cues(words: list[dict[str, Any]], *, max_words: int = 3, max_chars: int = 24, max_duration_s: float = 2.6, pause_gap_s: float = 0.30, min_duration_s: float = 0.45, total_duration_s: float | None = None, segments: list[dict[str, Any]] | None = None, capitalize: bool = False) -> list[dict[str, Any]]:
     if not isinstance(max_words, int) or isinstance(max_words, bool) or max_words < 1: raise ValidationError("max_words must be an integer >= 1.")
     if not isinstance(max_chars, int) or isinstance(max_chars, bool) or max_chars < 3: raise ValidationError("max_chars must be an integer >= 3.")
     max_duration_s = _finite(max_duration_s, "max_duration_s"); pause_gap_s = _finite(pause_gap_s, "pause_gap_s"); min_duration_s = _finite(min_duration_s, "min_duration_s")
@@ -33,14 +60,31 @@ def build_caption_cues(words: list[dict[str, Any]], *, max_words: int = 3, max_c
     if total_duration_s is not None:
         total_duration_s = _finite(total_duration_s, "total_duration_s")
         if total_duration_s <= 0: raise ValidationError("total_duration_s must be positive.")
-    normalized = _normalize_words(words); groups: list[list[dict[str, Any]]] = []; current: list[dict[str, Any]] = []
-    for word in normalized:
-        if current:
-            prev = current[-1]; candidate = " ".join([item["word"] for item in current] + [word["word"]]); gap = word["start_s"] - prev["end_s"]
-            if len(current) >= max_words or len(candidate) > max_chars or gap >= pause_gap_s or word["end_s"] - current[0]["start_s"] > max_duration_s or prev["word"].endswith((".", "!", "?", ";", ":")):
-                groups.append(current); current = []
-        current.append(word)
-    if current: groups.append(current)
+    normalized = _normalize_words(words); groups: list[list[dict[str, Any]]] = []
+    if segments is not None:
+        if not isinstance(segments, list): raise ValidationError("segments must be a list of {start_s,end_s,text} objects.")
+        for phrase in _phrase_groups(normalized, segments):
+            phrase_text = " ".join(w["word"] for w in phrase); phrase_duration = phrase[-1]["end_s"] - phrase[0]["start_s"]
+            if len(phrase) <= max_words and len(phrase_text) <= max_chars and phrase_duration <= max_duration_s * 1.8:
+                groups.append(phrase); continue
+            clauses: list[list[dict[str, Any]]] = []; current_clause: list[dict[str, Any]] = []
+            for word in phrase:
+                current_clause.append(word)
+                if word["word"].rstrip("\"'”’)").endswith((",", ";", ":", ".", "!", "?")): clauses.append(current_clause); current_clause = []
+            if current_clause: clauses.append(current_clause)
+            for clause in clauses:
+                full = " ".join(w["word"] for w in clause); logical_duration = clause[-1]["end_s"] - clause[0]["start_s"]
+                if len(clause) <= max_words and len(full) <= max_chars and logical_duration <= max_duration_s * 1.8: groups.append(clause)
+                else: groups.extend(_balanced_chunks(clause, max_words, max_chars))
+    else:
+        current = []
+        for word in normalized:
+            if current:
+                prev = current[-1]; candidate = " ".join([item["word"] for item in current] + [word["word"]]); gap = word["start_s"] - prev["end_s"]
+                if len(current) >= max_words or len(candidate) > max_chars or gap >= pause_gap_s or word["end_s"] - current[0]["start_s"] > max_duration_s or prev["word"].endswith((".", "!", "?", ";", ":")):
+                    groups.append(current); current = []
+            current.append(word)
+        if current: groups.append(current)
     cues: list[dict[str, Any]] = []
     for index, group in enumerate(groups):
         start = group[0]["start_s"]; natural_end = group[-1]["end_s"]; next_start = groups[index + 1][0]["start_s"] if index + 1 < len(groups) else None
@@ -51,9 +95,10 @@ def build_caption_cues(words: list[dict[str, Any]], *, max_words: int = 3, max_c
         if limit is not None: desired = min(desired, limit)
         end = max(natural_end, desired)
         if limit is not None and end > limit: end = max(start, limit)
-        cues.append({"text": " ".join(item["word"] for item in group), "start_s": round(start, 3), "end_s": round(max(start, end), 3)})
+        caption_text = " ".join(item["word"] for item in group)
+        if capitalize and caption_text: caption_text = caption_text[0].upper() + caption_text[1:]
+        cues.append({"text": caption_text, "start_s": round(start, 3), "end_s": round(max(start, end), 3)})
     return cues
-
 
 def _validate_cues(cues: Any) -> list[dict[str, Any]]:
     if not isinstance(cues, list) or not cues: raise ValidationError("At least one caption cue is required.")

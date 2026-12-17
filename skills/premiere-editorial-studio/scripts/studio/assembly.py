@@ -12,7 +12,7 @@ from .util import atomic_write_json, utc_now
 from .workspace import Workspace
 
 ALLOWED_PLAN_KEYS = {"schema_version", "sequence_name", "shots"}
-ALLOWED_SHOT_KEYS = {1: {"source"}, 2: {"source", "origin", "source_in_s", "source_out_s", "timeline_start_s", "track", "link_audio"}}
+ALLOWED_SHOT_KEYS = {1: {"source"}, 2: {"source", "origin", "media_type", "source_in_s", "source_out_s", "timeline_start_s", "track", "link_audio"}}
 
 
 def _load_plan_dict(plan: dict[str, Any] | Path | str) -> dict[str, Any]:
@@ -64,6 +64,9 @@ def load_assembly_plan(ws: Workspace, project: str, plan: dict[str, Any] | Path 
             if not candidate.is_relative_to(source_root) or not candidate.is_file(): raise ValidationError(f"shots[{index}].source is missing or escapes the project source folder: {source}")
         norm: dict[str, Any] = {"source": rel.as_posix(), "resolved_source": str(candidate), "origin": origin}
         if version == 2:
+            media_type = shot.get("media_type", "video")
+            if media_type not in {"video", "audio"}: raise ValidationError(f"shots[{index}].media_type must be 'video' or 'audio'.")
+            norm["media_type"] = media_type
             for key in ("source_in_s", "source_out_s", "timeline_start_s"):
                 if shot.get(key) is not None:
                     value = _finite_number(shot[key], f"shots[{index}].{key}")
@@ -77,6 +80,7 @@ def load_assembly_plan(ws: Workspace, project: str, plan: dict[str, Any] | Path 
                 norm["track"] = track
             if shot.get("link_audio") is not None:
                 if not isinstance(shot["link_audio"], bool): raise ValidationError(f"shots[{index}].link_audio must be true or false.")
+                if media_type == "audio" and shot["link_audio"]: raise ValidationError(f"shots[{index}].link_audio is not applicable to audio-only placements; track is the destination audio-track index.")
                 norm["link_audio"] = shot["link_audio"]
         normalized_shots.append(norm)
     return {"schema_version": version, "sequence_name": name.strip(), "shots": normalized_shots}
@@ -87,31 +91,35 @@ def plan_summary(ws: Workspace, project: str, plan: dict[str, Any] | Path | str)
     version = normalized["schema_version"]; shots: list[dict[str, Any]] = []
     track_end: dict[int, float] = {}; intervals: dict[int, list[tuple[float, float, int]]] = {}; requires_batch = False
     for index, shot in enumerate(normalized["shots"]):
-        info = probe_media(Path(shot["resolved_source"])); duration = info.get("duration_s")
-        if duration is None or duration <= 0 or not info.get("video"): raise ValidationError(f"Shot {index + 1} is not a usable video with a positive duration.")
-        duration = float(duration); video = info["video"][0]
+        info = probe_media(Path(shot["resolved_source"])); duration = info.get("duration_s"); media_type = shot.get("media_type", "video")
+        if duration is None or duration <= 0: raise ValidationError(f"Shot {index + 1} does not have a positive media duration.")
+        duration = float(duration); video = None
+        if media_type == "video":
+            if not info.get("video"): raise ValidationError(f"Shot {index + 1} is marked video but has no usable video stream.")
+            video = info["video"][0]
+        elif not info.get("audio") or info.get("video"): raise ValidationError(f"Shot {index + 1} is marked audio and must reference an audio-only asset.")
         if version == 1:
             source_in = 0.0; source_out = duration; track = 0; explicit_start = None; link_audio = True
         else:
             source_in = float(shot.get("source_in_s", 0.0)); source_out = float(shot.get("source_out_s", duration)); track = int(shot.get("track", 0))
-            explicit_start = shot.get("timeline_start_s"); link_audio = bool(shot.get("link_audio", track == 0))
+            explicit_start = shot.get("timeline_start_s"); link_audio = False if media_type == "audio" else bool(shot.get("link_audio", track == 0))
             if source_in >= duration - 0.001: raise ValidationError(f"shots[{index}].source_in_s is at or beyond the source duration ({duration:.3f}s).")
             if source_out > duration + 0.06: raise ValidationError(f"shots[{index}].source_out_s {source_out}s exceeds source duration {duration:.3f}s.")
             source_out = min(source_out, duration)
             if source_out <= source_in + 0.001: raise ValidationError(f"shots[{index}] leaves no positive source range after clamping to the source duration.")
-        clip_duration = round(source_out - source_in, 6)
-        start = explicit_start if explicit_start is not None else track_end.get(track, 0.0)
+        clip_duration = round(source_out - source_in, 6); lane = (media_type, track)
+        start = explicit_start if explicit_start is not None else track_end.get(lane, 0.0)
         start = round(float(start), 6); end = round(start + clip_duration, 6)
-        for other_start, other_end, other_index in intervals.get(track, []):
+        for other_start, other_end, other_index in intervals.get(lane, []):
             if start < other_end - 0.002 and end > other_start + 0.002:
-                raise ValidationError(f"shots[{index}] overlaps shots[{other_index}] on track {track}; same-track overwrites are not allowed in a plan.")
-        intervals.setdefault(track, []).append((start, end, index)); track_end[track] = max(track_end.get(track, 0.0), end)
-        if version == 2 and (shot.get("origin") == "generated" or any(key in shot for key in ("source_in_s", "source_out_s", "timeline_start_s", "track", "link_audio"))):
+                raise ValidationError(f"shots[{index}] overlaps shots[{other_index}] on {media_type} track {track}; same-track overwrites are not allowed in a plan.")
+        intervals.setdefault(lane, []).append((start, end, index)); track_end[lane] = max(track_end.get(lane, 0.0), end)
+        if version == 2 and (media_type == "audio" or shot.get("origin") == "generated" or any(key in shot for key in ("source_in_s", "source_out_s", "timeline_start_s", "track", "link_audio"))):
             requires_batch = True
-        shots.append({"index": index + 1, "source": shot["source"], "origin": shot.get("origin", "source"), "resolved_source": shot["resolved_source"], "duration_s": duration, "width": video.get("width"), "height": video.get("height"), "source_in_s": round(source_in, 6), "source_out_s": round(source_out, 6), "clip_duration_s": clip_duration, "track": track, "timeline_start_s": start, "timeline_end_s": end, "link_audio": link_audio})
+        shots.append({"index": index + 1, "source": shot["source"], "origin": shot.get("origin", "source"), "media_type": media_type, "resolved_source": shot["resolved_source"], "duration_s": duration, "width": video.get("width") if video else None, "height": video.get("height") if video else None, "source_in_s": round(source_in, 6), "source_out_s": round(source_out, 6), "clip_duration_s": clip_duration, "track": track, "timeline_start_s": start, "timeline_end_s": end, "link_audio": link_audio})
     total = max((shot["timeline_end_s"] for shot in shots), default=0.0)
     route = "import_media -> add_to_timeline_batch (trim/gap/layer placement) -> get_sequence_structure readback -> save_project" if requires_batch else "import_media -> create_sequence_from_clips -> get_sequence_structure readback -> save_project"
-    notes = ["Schema 2 supports half-open source ranges [source_in_s, source_out_s), explicit timeline_start_s gaps and layer tracks; track>0 defaults link_audio=false. Same-track overlaps are rejected."] if requires_batch else ["Verified append-only route uses each source clip's full duration; no trims, effects or titles are automated here."]
+    notes = ["Schema 2 supports half-open source ranges [source_in_s, source_out_s), explicit timeline_start_s gaps, video layer tracks and independent audio-only placements (media_type=audio; track indexes audio tracks). Same-track overlaps are rejected."] if requires_batch else ["Verified append-only route uses each source clip's full duration; no trims, effects or titles are automated here."]
     return {"success": True, "dry_run": True, "project": project, "schema_version": version, "sequence_name": normalized["sequence_name"], "shots": shots, "total_duration_s": round(total, 6), "requires_batch_route": requires_batch, "route": route, "notes": notes}
 
 
@@ -130,10 +138,12 @@ def _clip_ids_by_track(payload: dict[str, Any], kind: str) -> dict[int, list[dic
 def _verify_readback(readback: dict[str, Any], summary: dict[str, Any], *, requires_batch: bool, tolerance: float) -> list[str]:
     problems: list[str] = []; shots = summary["shots"]; total_expected = summary["total_duration_s"]
     if not _close(readback.get("durationSeconds"), total_expected, max(tolerance, 0.1)): problems.append(f"sequence duration is {readback.get('durationSeconds')}s, expected {total_expected:.3f}s")
-    dims = (shots[0].get("width"), shots[0].get("height"))
-    if dims[0] and dims[1] and readback.get("width") and readback.get("height") and (readback.get("width"), readback.get("height")) != dims: problems.append(f"sequence dimensions {readback.get('width')}x{readback.get('height')} differ from first shot {dims[0]}x{dims[1]}")
+    video_shots = [shot for shot in shots if shot.get("media_type", "video") == "video"]
+    if not video_shots: problems.append("plan has no video shots to establish sequence picture")
+    dims = (video_shots[0].get("width"), video_shots[0].get("height")) if video_shots else (None, None)
+    if dims[0] and dims[1] and readback.get("width") and readback.get("height") and (readback.get("width"), readback.get("height")) != dims: problems.append(f"sequence dimensions {readback.get('width')}x{readback.get('height')} differ from first video shot {dims[0]}x{dims[1]}")
     expected_video: dict[int, list[dict[str, Any]]] = {}
-    for shot in shots: expected_video.setdefault(shot["track"], []).append(shot)
+    for shot in video_shots: expected_video.setdefault(shot["track"], []).append(shot)
     for track, expected in sorted(expected_video.items()): expected.sort(key=lambda s: s["timeline_start_s"])
     actual_video = _clip_ids_by_track(readback, "video")
     for track in sorted(set(expected_video) | set(actual_video)):
@@ -148,12 +158,12 @@ def _verify_readback(readback: dict[str, Any], summary: dict[str, Any], *, requi
     if requires_batch:
         expected_audio: dict[int, list[dict[str, Any]]] = {}
         for shot in shots:
-            if shot["link_audio"]: expected_audio.setdefault(shot["track"], []).append(shot)
+            if shot.get("media_type", "video") == "audio" or shot["link_audio"]: expected_audio.setdefault(shot["track"], []).append(shot)
         for track in expected_audio: expected_audio[track].sort(key=lambda s: s["timeline_start_s"])
         actual_audio = _clip_ids_by_track(readback, "audio")
         for track in sorted(set(expected_audio) | set(actual_audio)):
             actual = sorted(actual_audio.get(track, []), key=lambda c: float(c.get("start", 0))); expected = expected_audio.get(track, [])
-            if len(actual) != len(expected): problems.append(f"audio track {track}: expected {len(expected)} linked clip(s), read {len(actual)}"); continue
+            if len(actual) != len(expected): problems.append(f"audio track {track}: expected {len(expected)} placed clip(s), read {len(actual)}"); continue
             for position, (shot, clip) in enumerate(zip(expected, actual), 1):
                 label = f"audio track {track} clip {position}"; actual_name = Path(str(clip.get("name", ""))).name; expected_name = Path(shot["source"]).name
                 if actual_name != expected_name: problems.append(f"{label} is '{actual_name}', expected '{expected_name}'")
@@ -176,7 +186,8 @@ def assemble_in_premiere(ws: Workspace, project: str, plan: dict[str, Any] | Pat
         if not ident: raise BridgeError(f"Premiere did not return a project item id for {Path(source).name}.")
         imported[source] = str(ident)
     if summary["requires_batch_route"]:
-        created = bridge.invoke("create_sequence_from_clips", {"clipIds": [imported[shots[0]["resolved_source"]]], "name": summary["sequence_name"]})
+        first_video = next(shot for shot in shots if shot.get("media_type", "video") == "video")
+        created = bridge.invoke("create_sequence_from_clips", {"clipIds": [imported[first_video["resolved_source"]]], "name": summary["sequence_name"]})
         created_data = created.get("data") if isinstance(created.get("data"), dict) else created; sequence_id = created_data.get("sequenceId") if isinstance(created_data, dict) else None
         if not sequence_id: raise BridgeError(f"Premiere did not confirm scratch sequence creation: {created}")
         tracks_payload = bridge.invoke("list_sequence_tracks", {"sequenceId": sequence_id})
@@ -189,7 +200,18 @@ def assemble_in_premiere(ws: Workspace, project: str, plan: dict[str, Any] | Pat
         cleared = bridge.invoke("list_sequence_tracks", {"sequenceId": sequence_id})
         remaining = sum(len(clips) for kind in ("video", "audio") for clips in _clip_ids_by_track(cleared, kind).values())
         if remaining: raise BridgeError(f"Premiere scratch sequence still contains {remaining} clip(s) after clearing; project was not saved.")
-        batch = [{"projectItemId": imported[shot["resolved_source"]], "trackIndex": shot["track"], "time": shot["timeline_start_s"], "linkAudio": shot["link_audio"], "sourceInPoint": shot["source_in_s"], "sourceOutPoint": shot["source_out_s"]} for shot in shots]
+        available_video = len(_clip_ids_by_track(cleared, "video")); available_audio = len(_clip_ids_by_track(cleared, "audio"))
+        video_shots = [shot for shot in shots if shot.get("media_type", "video") == "video"]
+        required_video = max((shot["track"] + 1 for shot in video_shots), default=1)
+        required_audio = max((shot["track"] + 1 for shot in shots if shot.get("media_type", "video") == "audio" or shot["link_audio"]), default=1)
+        added_tracks = 0
+        for kind, have, needed in (("video", available_video, required_video), ("audio", available_audio, required_audio)):
+            for _ in range(max(0, needed - have)):
+                bridge.invoke("add_track", {"sequenceId": sequence_id, "trackType": kind, "position": "above"}); added_tracks += 1
+        if added_tracks:
+            cleared = bridge.invoke("list_sequence_tracks", {"sequenceId": sequence_id})
+            if len(_clip_ids_by_track(cleared, "video")) < required_video or len(_clip_ids_by_track(cleared, "audio")) < required_audio: raise BridgeError("Premiere scratch sequence is missing planned video/audio lanes after add_track; project was not saved.")
+        batch = [{"projectItemId": imported[shot["resolved_source"]], "trackIndex": shot["track"], "time": shot["timeline_start_s"], "linkAudio": False if shot.get("media_type", "video") == "audio" else shot["link_audio"], "sourceInPoint": shot["source_in_s"], "sourceOutPoint": shot["source_out_s"]} for shot in shots]
         batch_payload = bridge.invoke("add_to_timeline_batch", {"sequenceId": sequence_id, "clips": batch})
         if not batch_payload.get("success") or batch_payload.get("status") not in {None, "success"} or int(batch_payload.get("failed", 0)) != 0 or int(batch_payload.get("placed", len(batch))) != len(batch):
             raise BridgeError(f"Premiere did not place every planned clip; project was not saved: {batch_payload}")
@@ -210,7 +232,7 @@ def assemble_in_premiere(ws: Workspace, project: str, plan: dict[str, Any] | Pat
     result: dict[str, Any] = {
         "success": True, "generated_at": utc_now(), "project": project, "premiere_project": str(expected), "saved": saved, "readback_verified": True,
         "sequence": {"id": sequence_id, "name": readback.get("name", summary["sequence_name"]), "duration_s": float(readback.get("durationSeconds")), "width": readback.get("width"), "height": readback.get("height")},
-        "shots": [{"index": shot["index"], "source": shot["source"], "origin": shot.get("origin", "source"), "name": Path(shot["source"]).name, "project_item_id": imported[shot["resolved_source"]], "duration_s": shot["clip_duration_s"], "source_duration_s": shot["duration_s"], "source_in_s": shot["source_in_s"], "source_out_s": shot["source_out_s"], "track": shot["track"], "timeline_start_s": shot["timeline_start_s"], "timeline_end_s": shot["timeline_end_s"], "link_audio": shot["link_audio"]} for shot in shots],
+        "shots": [{"index": shot["index"], "source": shot["source"], "origin": shot.get("origin", "source"), "media_type": shot.get("media_type", "video"), "name": Path(shot["source"]).name, "project_item_id": imported[shot["resolved_source"]], "duration_s": shot["clip_duration_s"], "source_duration_s": shot["duration_s"], "source_in_s": shot["source_in_s"], "source_out_s": shot["source_out_s"], "track": shot["track"], "timeline_start_s": shot["timeline_start_s"], "timeline_end_s": shot["timeline_end_s"], "link_audio": shot["link_audio"]} for shot in shots],
         "route": summary["route"], "bridge": {"name": (getattr(bridge, "server_info", {}) or {}).get("name"), "version": (getattr(bridge, "server_info", {}) or {}).get("version")}, "readback": readback,
     }
     state = ws.ensure_state(project); receipt = state / "versions" / "assembly.json"; atomic_write_json(receipt, result); result["receipt_path"] = str(receipt)

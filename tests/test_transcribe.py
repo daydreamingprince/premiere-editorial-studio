@@ -40,6 +40,12 @@ class TranscriptionTests(unittest.TestCase):
         self.assertEqual(self.backend.call["word_timestamps"], True); self.assertEqual(self.backend.call["language"], "en"); self.assertTrue(self.backend.call["vad_filter"])
         raw_before = self.audio.read_bytes(); self.assertEqual(raw_before, b"fake-wav-for-injected-backend")
 
+    def test_generated_audio_inside_project_state_is_allowed_with_explicit_origin(self) -> None:
+        generated = self.ws.state_dir(self.project) / "work" / "audio" / "narration.wav"; generated.parent.mkdir(parents=True); generated.write_bytes(b"generated")
+        result = transcribe_project(self.ws, self.project, "work/audio/narration.wav", generated=True, backend=self.backend, model_name="fake-tiny")
+        self.assertEqual(result["origin"], "generated"); self.assertEqual(result["source_audio"], "work/audio/narration.wav")
+        with self.assertRaises(ValidationError): transcribe_project(self.ws, self.project, "work/audio/missing.wav", generated=True, backend=self.backend)
+
     def test_missing_optional_backend_is_explicit_and_never_installs_or_downloads(self) -> None:
         with mock.patch.dict(sys.modules, {"faster_whisper": None}):
             with self.assertRaises(CapabilityError) as ctx: transcribe_media(self.audio)

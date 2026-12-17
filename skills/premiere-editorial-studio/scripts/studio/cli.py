@@ -142,7 +142,8 @@ def _parser() -> argparse.ArgumentParser:
     _add_json_flag(p_forge)
     p_transcribe = sub.add_parser("transcribe", help="Optional local ASR into evidence/transcript.json (requires approved faster-whisper extra)")
     p_transcribe.add_argument("project")
-    p_transcribe.add_argument("--audio", required=True, help="Audio/video path relative to unedited/<project>/")
+    p_transcribe.add_argument("--audio", required=True, help="Audio/video path relative to unedited/<project>/ or project state for generated audio")
+    p_transcribe.add_argument("--origin", choices=["source", "generated"], default="source")
     p_transcribe.add_argument("--model", default="base", help="Local faster-whisper model name (weights may download on first use)")
     p_transcribe.add_argument("--language", default=None)
     p_transcribe.add_argument("--device", default="cpu"); p_transcribe.add_argument("--compute-type", default="int8")
@@ -153,7 +154,7 @@ def _parser() -> argparse.ArgumentParser:
     p_caption.add_argument("--font", required=True, help="Licensed local font file for caption styling")
     p_caption.add_argument("--font-size", type=int, default=27); p_caption.add_argument("--color", default="#f4eadbff"); p_caption.add_argument("--background", default="#0c0b0ad9"); p_caption.add_argument("--no-background", action="store_true")
     p_caption.add_argument("--width", type=int, default=1080); p_caption.add_argument("--height", type=int, default=1920); p_caption.add_argument("--fps", type=float, default=30.0)
-    p_caption.add_argument("--max-words", type=int, default=3); p_caption.add_argument("--max-chars", type=int, default=24); p_caption.add_argument("--pause-gap", type=float, default=0.30); p_caption.add_argument("--min-duration", type=float, default=0.45)
+    p_caption.add_argument("--capitalize-cues", action="store_true", help="Sentence-case each compiled caption line for standalone readability"); p_caption.add_argument("--max-words", type=int, default=3); p_caption.add_argument("--max-chars", type=int, default=24); p_caption.add_argument("--pause-gap", type=float, default=0.30); p_caption.add_argument("--min-duration", type=float, default=0.45)
     p_caption.add_argument("--bottom-margin-px", type=float, default=120.0); p_caption.add_argument("--max-width-px", type=float, default=None); p_caption.add_argument("--render", action="store_true", help="Also forge ProRes alpha overlay from compiled cues (needs Pillow)")
     _add_json_flag(p_caption)
     return parser
@@ -439,7 +440,7 @@ def _run_forge(ws: Workspace, args: argparse.Namespace) -> int:
 
 
 def _run_transcribe(ws: Workspace, args: argparse.Namespace) -> int:
-    evidence = transcribe_project(ws, args.project, args.audio, backend=None, model_name=args.model, language=args.language, device=args.device, compute_type=args.compute_type)
+    evidence = transcribe_project(ws, args.project, args.audio, generated=args.origin == "generated", backend=None, model_name=args.model, language=args.language, device=args.device, compute_type=args.compute_type)
     if args.as_json: print(json.dumps(evidence, ensure_ascii=True, indent=2))
     else: print(f"Transcribed {len(evidence['words'])} word(s), language {evidence['language']} → .studio/projects/{args.project}/evidence/transcript.json")
     return 0
@@ -448,10 +449,10 @@ def _run_transcribe(ws: Workspace, args: argparse.Namespace) -> int:
 def _run_caption(ws: Workspace, args: argparse.Namespace) -> int:
     try: raw = json.loads(args.from_file.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc: raise ValidationError(f"Could not read transcript input: {exc}") from exc
-    if isinstance(raw, dict): words = raw.get("words"); total = raw.get("duration_s") or None
-    elif isinstance(raw, list): words = raw; total = None
+    if isinstance(raw, dict): words = raw.get("words"); total = raw.get("duration_s") or None; segments = raw.get("segments")
+    elif isinstance(raw, list): words = raw; total = None; segments = None
     else: raise ValidationError("Transcript input must be a words list or an object containing words.")
-    cues = build_caption_cues(words, max_words=args.max_words, max_chars=args.max_chars, pause_gap_s=args.pause_gap, min_duration_s=args.min_duration, total_duration_s=total)
+    cues = build_caption_cues(words, max_words=args.max_words, max_chars=args.max_chars, pause_gap_s=args.pause_gap, min_duration_s=args.min_duration, total_duration_s=total, segments=segments, capitalize=args.capitalize_cues)
     state = ws.ensure_state(args.project); out_dir = state / "work" / "captions"; out_dir.mkdir(parents=True, exist_ok=True)
     atomic_write_text(out_dir / "captions.srt", to_srt(cues)); atomic_write_text(out_dir / "captions.vtt", to_vtt(cues)); atomic_write_json(out_dir / "cues.json", {"schema_version": 1, "project": args.project, "cues": cues})
     result: dict[str, Any] = {"success": True, "project": args.project, "cues": cues, "srt": "work/captions/captions.srt", "vtt": "work/captions/captions.vtt", "cues_json": "work/captions/cues.json"}

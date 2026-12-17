@@ -3,10 +3,18 @@
 **A local-first, continuously learning editorial workflow for Adobe Premiere Pro 2026.**  
 Drop raw material in `unedited/<project>/`, let an AI editor make a real first pass in Premiere, deliver a self-contained bundle under `finished/<project>/`, then review and refine the cut together through anchored comments on a private local web page.
 
+## First real demo delivery — *The Long Way*
+
+A 34.16-second cinematic 16:9 short assembled from licensed Coverr footage, original forged typography, local ASR-timed captions, synthetic narration and an original procedural score — edited and exported in real Premiere Pro 2026, QC'd, packaged relocatable and published to the local Review Room.
+
+![THE LONG WAY — opening title rendered by Premiere](docs/assets/where-day-begins-title.jpg)
+
+[Watch frames, read the full creative/technical evidence](docs/demos/where-the-day-begins/README.md) · [local Review Room v2](http://127.0.0.1:8767) (while running)
+
 ![Review Room — anchored notes on cuts, effects and exact moments](docs/assets/review-room.png)
 
 
-> **Status: v0.1 kernel preview (in development).** The deterministic inspection, evidence, style-profile, learning-ledger, versioned review API and local Review Room are implemented and tested. **Live runtime spike passed:** a pinned MIT bridge connected to Premiere Pro 2026, imported two synthetic clips and assembled a real 4.2 s sequence; Computer Use then exported it natively, ffprobe/frames confirmed the file, and it was published into the Review Room. The general automated editing toolkit (cuts beyond sequence creation, titles, captions, forge, packager) is not finished yet; the skill never pretends an FFmpeg render is a Premiere export. See [What works today](#what-works-today) and [runtime spike evidence](docs/development/runtime-spike.md).
+> **Status: v0.2 local demo milestone.** The studio now takes a real licensed-footage project through evidence, local speech transcription, word-timed captions, alpha title/caption forge, trimmed/gapped/layered picture + independent audio tracks in Premiere Pro 2026, native export, measured QC, self-contained delivery and anchored review. *The Long Way* release 2 is delivered locally as `technically_verified_awaiting_human_review`; automated technical checks and exported-audio ASR pass, but human watching/listening and a vertical creator-ad demo are still pending. No external FFmpeg render is ever presented as the Premiere master. See [demo evidence](docs/demos/where-the-day-begins/README.md) and [What works today](#what-works-today).
 
 ## Why this exists
 
@@ -15,8 +23,8 @@ AI video tooling often produces a disposable first draft or locks creators into 
 - **`AGENTS.md` is the constitution** — short, stable authority and routing, not an ever-growing prompt dump.
 - **A portable Agent Skill** carries the editorial workflow, from intake to delivery to lessons.
 - **Versioned style profiles** let the studio look like a warm, kinetic creator ad for one project and a restrained, cinematic landscape film for another. Both vertical 9:16 and cinematic 16:9 are first-class.
-- **Deterministic tools** handle the things models should not improvise: hashing, safe paths, probing, audio/scene evidence, versioning, anchored feedback, validation, append-only lessons, and guarded append-only assembly into an expected open Premiere staging project.
-- **Premiere stays the NLE.** Computer Use handles visible UI work; the optional, user-approved, pinned open-source bridge powers guarded append-only assembly. Exports are verified from the actual rendered file and packaged into a relocatable bundle.
+- **Deterministic tools** handle the things models should not improvise: hashing, safe paths, probing, audio/scene evidence, versioning, anchored feedback, validation, append-only lessons, and guarded readback-verified assembly into an expected open Premiere staging project.
+- **Premiere stays the NLE.** Computer Use handles visible UI work and final native export; the optional, user-approved, pinned open-source bridge powers bounded, readback-verified picture, graphics and independent audio assembly. Exports are measured from the actual rendered file and packaged into a relocatable bundle.
 - **Review is contextual.** After an autonomous first pass, the user comments on a specific cut, a named effect or the exact playhead time on the same render the editor sees. Old notes stay with their original version.
 
 Research behind the design: [landscape and GitHub due diligence](docs/research/2026-12-17-landscape.md), [Reference 001 teardown](docs/research/reference-001-teardown.md), [premium quality bar](docs/research/quality-bar.md), [runtime shortlist](docs/research/premiere-runtime-shortlist.md), [approved design](docs/superpowers/specs/2026-12-17-premiere-editorial-studio-design.md), [implementation plan](docs/superpowers/plans/2026-12-17-studio-v0.1.md).
@@ -64,14 +72,15 @@ Default agreement: **`autonomous_then_review`**. For a clear request, proceed wi
 | Export QC + self-contained delivery packaging | **Implemented + live-verified:** `studio qc` measures actual export streams, geometry, cadence, duration, true peak and loudness against requested targets. `studio deliver` refuses QC failures, bundles master + relinked `.prproj` + copied media + captions + manifest/QC report, archives previous releases, and atomically publishes `finished/<project>/`. A packaged bundle was moved and reopened in Premiere 26.0.0 with **zero offline media**. Evidence: [delivery validation](docs/development/delivery-spike.md) · [relocated Premiere screenshot](docs/assets/premiere-relocated-delivery.webp). |
 | Trimmed/gapped/layered timeline construction | **Implemented + live-verified (schema 2):** per-shot source in/out ranges, explicit timeline gaps, video-only overlays on higher tracks or linked audio. Shipped `studio assemble` clears a footage-derived scratch sequence, places the batch with `add_to_timeline_batch`, then verifies every video/audio clip's timing, source ranges and link state before saving. Live Premiere screenshot: [trimmed layered sequence](docs/assets/premiere-trimmed-layered.webp) · [evidence](docs/development/layered-edit-spike.md). |
 | Deterministic title/caption overlay forge + Premiere alpha compositing | **Implemented + live-verified:** optional Pillow extra renders RGBA ProRes 4444 overlay MOVs with font provenance, timed captions/title elements, fades/slide/scale, contrast scrim and a deterministic safe-area gate (rejects clipped text/captions before rendering). `studio forge` output is placed as a generated asset on V2 and video-only audio. Native Premiere export frame visibly shows the title/caption composite over footage. [Composite frame](docs/assets/forge-composite-frame.jpg) · [forge evidence](docs/development/forge-spike.md). |
-| Word-timed caption compiler + SRT/VTT + forged overlay | **Implemented + tested:** group timed words into readable short cues by pauses/punctuation/length, extend short cues safely, export SRT/VTT and optionally forge ProRes 4444 alpha captions via `studio caption`. Live-run with authored word timings for the synthetic sentence; output poster [compiled captions](docs/assets/compiled-word-captions-poster.png). Not ASR itself. |
-| Local ASR backend (`faster-whisper`) | **Boundary implemented; live model not installed/verified.** Optional `speech` extra, local-only, explicit capability error when missing. No model weights were downloaded. Real transcription requires explicit approval for package + model [details](docs/development/speech-caption-boundary.md). |
-| Speed changes, transitions/effects/grades, audio levels/mix, automatic creative decisions, project auto-creation, automatic dependency discovery, per-glyph/3D motion | **Not yet implemented** — use Computer Use or author specs manually; next milestones, do not claim otherwise |
+| Word-timed caption compiler + SRT/VTT + forged overlay | **Implemented + live-used in the demo:** pauses/punctuation/length grouping, phrase-aware mode using ASR sentence segments, balanced clause wrapping, safe short-cue extension, optional sentence-case, SRT/VTT and forged RGBA captions. The demo's 15 cues came from real ASR words; [delivered film evidence](docs/demos/where-the-day-begins/README.md). |
+| Local ASR backend (`faster-whisper`) | **Installed with user approval + live-verified.** Local faster-whisper 1.2.1, tiny.en/base.en models. On original synthetic speech and the generated demo narration it recovered the intended words with timings; final exported mix recovered all 75 words. No audio uploaded. [live ASR and caption evidence](docs/development/speech-caption-boundary.md). |
+| Independent audio lanes + real multi-layer editorial delivery | **Implemented + live demo:** schema 2 audio-only placements on separate A tracks, automatic addition of missing scratch lanes, audio/video/overlay readback, native 24p master, SRT/VTT sidecars, QC, release archive and zero-offline relocation. [The Long Way](docs/demos/where-the-day-begins/README.md). |
+| Vertical 9:16 creator-ad real-footage demo, automated colour grade/transitions/effects, automatic creative decisions, automatic project creation, automatic dependency discovery, per-glyph/3D motion | **Not yet implemented or not yet demonstrated** — use Computer Use or author specs manually for unsupported operations; next milestones, do not claim otherwise |
 | Independent GitHub publication | Git repository initialised on feature branch with local commits only; no remote/push yet |
 
 ## Quick start (this workspace)
 
-Requirements: macOS for Premiere lane, Python ≥3.12 (stdlib only for kernel), FFmpeg + FFprobe on `PATH`, Node ≥22 only if checking JS syntax. Optional `uv` for editable install (`uv sync`). Everything the kernel does works with `./bin/studio` directly from the repo; no package installation is needed for tests.
+Requirements: macOS for Premiere lane, Python ≥3.12 (stdlib only for kernel), FFmpeg + FFprobe on `PATH`, Node ≥22 only if checking JS syntax. Optional `uv` for the local `.venv` and extras: `forge` (Pillow) and `speech` (faster-whisper with PyAV <17). Core inspection/review works without extras; forge/ASR tests skip cleanly when extras are absent.
 
 ```bash
 # 1 — read-only environment report
@@ -120,7 +129,7 @@ bin/studio                                 zero-install launcher
 tests/                                     unittest suite, synthetic fixtures, contracts
 docs/research/                             evidence briefs and baseline evaluations
 docs/superpowers/specs/ and plans/         approved design + implementation plan
-examples/                                  reproducible demos (next tasks)
+examples/demos/where-the-day-begins/       tracked specs, narration, score generator and plans for first delivered demo
 ```
 
 ## Publisher / contributor notes

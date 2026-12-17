@@ -8,7 +8,7 @@ from studio.assembly import assemble_in_premiere, load_assembly_plan, plan_summa
 from studio.bridge import BridgeError, PremiereBridge  # noqa: E402
 from studio.errors import ValidationError  # noqa: E402
 from studio.workspace import Workspace  # noqa: E402
-from tests.support import have_ffmpeg, make_video  # noqa: E402
+from tests.support import have_ffmpeg, make_audio, make_video  # noqa: E402
 
 FAKE = [sys.executable, str(ROOT / "tests" / "fixtures" / "fake_bridge.py")]
 
@@ -80,6 +80,39 @@ class LayeredAssemblyTests(unittest.TestCase):
             with self.subTest(bad=bad):
                 with self.assertRaises(ValidationError):
                     plan_summary(self.ws, self.project, {"schema_version": 2, "sequence_name": "Bad", "shots": [{"source": "footage/shot-a.mp4"}, bad]})
+
+    def test_independent_audio_tracks_are_batched_on_separate_lanes_and_verified(self) -> None:
+        voice = make_audio(self.ws.state_dir(self.project) / "work" / "audio" / "voice.wav", duration=1.2); score = make_audio(self.ws.state_dir(self.project) / "work" / "audio" / "score.wav", duration=1.3)
+        plan = {"schema_version": 2, "sequence_name": "Film With Sound", "shots": [
+            {"source": "footage/shot-a.mp4", "link_audio": False}, {"source": "footage/shot-b.mp4", "timeline_start_s": 2.2, "link_audio": False},
+            {"source": "work/audio/voice.wav", "origin": "generated", "media_type": "audio", "track": 1, "timeline_start_s": 0.25},
+            {"source": "work/audio/score.wav", "origin": "generated", "media_type": "audio", "track": 2, "timeline_start_s": 0.0},
+        ]}
+        summary = plan_summary(self.ws, self.project, plan); self.assertTrue(summary["requires_batch_route"]); self.assertAlmostEqual(summary["total_duration_s"], 4.2, delta=0.08)
+        self.assertEqual([(s["media_type"], s["track"], s["timeline_start_s"], s["link_audio"]) for s in summary["shots"]], [("video", 0, 0.0, False), ("video", 0, 2.2, False), ("audio", 1, 0.25, False), ("audio", 2, 0.0, False)])
+        structure = json.loads(json.dumps(self.structure)); data = structure["data"]; data["name"] = "Film With Sound"; data["durationSeconds"] = 4.2
+        data["videoTracks"][0]["clips"] = [{"name": "shot-a.mp4", "start": 0.0, "end": 2.2, "duration": 2.2, "inPoint": 0.0, "outPoint": 2.2}, {"name": "shot-b.mp4", "start": 2.2, "end": 4.2, "duration": 2.0, "inPoint": 0.0, "outPoint": 2.0}]
+        data["videoTracks"][1]["clips"] = []
+        data["audioTracks"] = [{"index": 0, "clips": []}, {"index": 1, "clips": [{"name": "voice.wav", "start": 0.25, "end": 1.45, "duration": 1.2, "inPoint": 0.0, "outPoint": 1.2}]}, {"index": 2, "clips": [{"name": "score.wav", "start": 0.0, "end": 1.3, "duration": 1.3, "inPoint": 0.0, "outPoint": 1.3}]}]
+        with PremiereBridge(FAKE, temp_dir=self.root, env=self.bridge_env(structure=structure), request_timeout=5) as bridge:
+            result = assemble_in_premiere(self.ws, self.project, plan, bridge=bridge, expected_project=self.project_file)
+        self.assertTrue(result["success"]); self.assertTrue(result["readback_verified"]); self.assertTrue(result["saved"]); self.assertEqual([s["media_type"] for s in result["shots"]], ["video", "video", "audio", "audio"])
+        calls = self.calls(); batch = next(c["arguments"] for c in calls if c["tool"] == "add_to_timeline_batch")["clips"]
+        self.assertEqual([(c["trackIndex"], c["time"], c["linkAudio"], c["sourceInPoint"], c["sourceOutPoint"]) for c in batch], [(0, 0.0, False, 0.0, 2.2), (0, 2.2, False, 0.0, 2.0), (1, 0.25, False, 0.0, 1.2), (2, 0.0, False, 0.0, 1.3)])
+        imports = [Path(c["arguments"]["filePath"]).name for c in calls if c["tool"] == "import_media"]; self.assertEqual(imports, ["shot-a.mp4", "shot-b.mp4", "voice.wav", "score.wav"])
+        self.assertEqual(len(result["readback"]["audioTracks"]), 3)
+        added = [c for c in calls if c["tool"] == "add_track"]
+        self.assertEqual([c["arguments"]["trackType"] for c in added], ["audio", "audio"]); self.assertTrue(all(c["arguments"]["position"] == "above" for c in added))
+
+    def test_audio_only_preconditions_reject_video_files_linked_flag_and_bad_media_type(self) -> None:
+        base = {"schema_version": 2, "sequence_name": "Bad Audio", "shots": [{"source": "footage/shot-a.mp4"}]}
+        with self.assertRaises(ValidationError): plan_summary(self.ws, self.project, {**base, "shots": [{"source": "footage/shot-a.mp4", "media_type": "audio"}]})
+        with self.assertRaises(ValidationError): plan_summary(self.ws, self.project, {**base, "shots": [{"source": "work/voice.wav", "origin": "generated", "media_type": "audio", "link_audio": True}]})
+        with self.assertRaises(ValidationError): plan_summary(self.ws, self.project, {**base, "shots": [{"source": "footage/shot-a.mp4", "media_type": "picture"}]})
+        audio = make_audio(self.ws.state_dir(self.project) / "work" / "voice.wav", duration=0.5)
+        with self.assertRaises(ValidationError): plan_summary(self.ws, self.project, {**base, "shots": [{"source": "work/voice.wav", "origin": "generated", "media_type": "video"}]})
+        good = plan_summary(self.ws, self.project, {**base, "shots": [{"source": "footage/shot-a.mp4", "link_audio": False}, {"source": "work/voice.wav", "origin": "generated", "media_type": "audio", "track": 1}]})
+        self.assertEqual(good["shots"][1]["media_type"], "audio"); self.assertEqual(good["shots"][1]["track"], 1)
 
     def test_schema2_full_length_clean_sequence_keeps_fast_append_route(self) -> None:
         summary = plan_summary(self.ws, self.project, {"schema_version": 2, "sequence_name": "Simple", "shots": [{"source": "footage/shot-a.mp4"}, {"source": "footage/shot-b.mp4"}]})

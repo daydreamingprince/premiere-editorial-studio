@@ -1,0 +1,155 @@
+{
+  "title": "The Long Way — Premiere Editorial Studio Demo Film",
+  "duration": 34.159,
+  "fps": 23.976024,
+  "width": 1920,
+  "height": 1080,
+  "cuts": [
+    {
+      "id": "cut_01",
+      "label": "Sunrise overture",
+      "start": 0,
+      "end": 3.545,
+      "role": "establish",
+      "source": "Coverr — Sunrise in Costa Rica",
+      "description": "Golden dawn over water; opening title fades/slides in, synthetic narrator enters at 0.30 s."
+    },
+    {
+      "id": "cut_02",
+      "label": "The road ahead",
+      "start": 3.545,
+      "end": 8.342,
+      "role": "setup",
+      "source": "Coverr — A road through the hills",
+      "description": "Drone travels above a winding mountain road. Narration: no notifications, no deadlines."
+    },
+    {
+      "id": "cut_03",
+      "label": "The first step",
+      "start": 8.342,
+      "end": 16.934,
+      "role": "turn",
+      "source": "Coverr — Walking to the mountain top",
+      "description": "Jagged peaks; lone red-jacketed hiker climbs into frame. The waiting/readiness line turns into the first-step line."
+    },
+    {
+      "id": "cut_04",
+      "label": "So take the long way",
+      "start": 16.934,
+      "end": 19.269,
+      "role": "breather",
+      "source": "Coverr — A road through the hills (later range)",
+      "description": "Short 2.3 s reveal of the road descending toward a turquoise lake, landing exactly beneath the title phrase."
+    },
+    {
+      "id": "cut_05",
+      "label": "Open water",
+      "start": 19.269,
+      "end": 25.067,
+      "role": "release",
+      "source": "Coverr — Sailing in the sea",
+      "description": "Drone glides above moored sailboats. Cooler steel-blue water follows the blue mountain sky and lets the narration breathe."
+    },
+    {
+      "id": "cut_06",
+      "label": "Golden hour",
+      "start": 25.067,
+      "end": 30.739,
+      "role": "payoff",
+      "source": "Coverr — Sunset over the mountains",
+      "description": "Hazy golden sun and layered mountain ridges carry the final invitation: Where will you begin?"
+    },
+    {
+      "id": "cut_07",
+      "label": "New morning",
+      "start": 30.739,
+      "end": 34.159,
+      "role": "cta",
+      "source": "Coverr — Sunrise in Costa Rica (later range)",
+      "description": "Returns to sunrise under a darkening end card: Where will you begin? Fades with original score."
+    }
+  ],
+  "effects": [
+    {
+      "id": "fx_title_open",
+      "label": "Opening title — THE LONG WAY",
+      "kind": "title",
+      "start": 0,
+      "end": 3.503,
+      "target_id": "cut_01",
+      "layer": "V3",
+      "note": "Forged RGBA ProRes 4444 alpha; warm ivory Georgia italic, amber eyebrow/rule and demo byline. Fades/slides in over sunrise. Master sequence is 23.976 fps; Premiere quantizes overlay duration to 3.503 s on import."
+    },
+    {
+      "id": "fx_captions",
+      "label": "Phrase-aware ASR captions",
+      "kind": "caption",
+      "start": 0.3,
+      "end": 30.656,
+      "layer": "V2",
+      "note": "15 cues compiled from live local faster-whisper base.en word timings; sentence-cased, forged dark-pill alpha overlay. Sidecar SRT/VTT also delivered."
+    },
+    {
+      "id": "fx_title_end",
+      "label": "End card — Where will you begin?",
+      "kind": "title",
+      "start": 30.781,
+      "end": 34.159,
+      "target_id": "cut_07",
+      "layer": "V3",
+      "note": "Forged translucent darkening wash + ivory Georgia italic title, amber rule, studio credit and synthetic/asset disclosure."
+    },
+    {
+      "id": "fx_vo",
+      "label": "Synthetic narration — Daniel",
+      "kind": "sound",
+      "start": 0,
+      "end": 34.159,
+      "layer": "A2",
+      "note": "macOS speech synthesis, nine original lines; mix -15.9 LUFS, true peak -2.2 dBFS. Not a human performance."
+    },
+    {
+      "id": "fx_score",
+      "label": "Original procedural score — D major, 72 bpm",
+      "kind": "music",
+      "start": 0,
+      "end": 34.159,
+      "layer": "A3",
+      "note": "Local NumPy synthesis: detuned additive pad, felt-like plucks, sub and diffuse reverb. No third-party music."
+    }
+  ],
+  "markers": [
+    {
+      "time": 0.3,
+      "label": "First narration line enters over title"
+    },
+    {
+      "time": 3.55,
+      "label": "Cut · sunrise → road"
+    },
+    {
+      "time": 8.35,
+      "label": "Cut · road → mountain climb"
+    },
+    {
+      "time": 11.86,
+      "label": "Narration turns: ‘But the mountain never…’"
+    },
+    {
+      "time": 16.95,
+      "label": "Cut · lake reveal beneath ‘So take the long way.’"
+    },
+    {
+      "time": 19.25,
+      "label": "Cut · mountain → open water"
+    },
+    {
+      "time": 25.05,
+      "label": "Cut · sea → golden hour"
+    },
+    {
+      "time": 30.75,
+      "label": "Cut · return to sunrise / end card begins at 30.80"
+    }
+  ]
+}

@@ -13,6 +13,7 @@ sys.path.insert(0, str(ROOT / "skills" / "premiere-editorial-studio" / "scripts"
 from studio.analysis import analyze_project  # noqa: E402
 from studio.errors import CapabilityError  # noqa: E402
 from studio.media import probe_media  # noqa: E402
+from studio.transcribe import speech_capability  # noqa: E402
 from studio.workspace import Workspace  # noqa: E402
 from tests.support import have_ffmpeg, make_audio, make_video  # noqa: E402
 
@@ -58,7 +59,7 @@ class AnalysisTests(unittest.TestCase):
         saved = json.loads(evidence_path.read_text(encoding="utf-8"))
         self.assertEqual(saved["schema_version"], 1)
         self.assertIn("asr", saved["capabilities"])
-        self.assertFalse(saved["capabilities"]["asr"]["available"])
+        self.assertEqual(saved["capabilities"]["asr"]["available"], speech_capability()["available"])
         self.assertEqual(asset["analysis_notes"], [])
 
     def test_analysis_is_rerunnable_and_updates_generated_at(self) -> None:

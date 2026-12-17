@@ -1,0 +1,104 @@
+{
+  "schema_version": 2,
+  "sequence_name": "The Long Way — Master 1080p 24",
+  "shots": [
+    {
+      "source": "footage/road-through-hills.mp4",
+      "origin": "source",
+      "source_in_s": 1.8,
+      "source_out_s": 6.6,
+      "timeline_start_s": 3.55,
+      "track": 0,
+      "link_audio": false
+    },
+    {
+      "source": "footage/sunrise-costa-rica.mp4",
+      "origin": "source",
+      "source_in_s": 1,
+      "source_out_s": 4.55,
+      "timeline_start_s": 0,
+      "track": 0,
+      "link_audio": false
+    },
+    {
+      "source": "footage/walking-to-summit.mp4",
+      "origin": "source",
+      "source_in_s": 6.6,
+      "source_out_s": 15.2,
+      "timeline_start_s": 8.35,
+      "track": 0,
+      "link_audio": false
+    },
+    {
+      "source": "footage/road-through-hills.mp4",
+      "origin": "source",
+      "source_in_s": 16,
+      "source_out_s": 18.3,
+      "timeline_start_s": 16.95,
+      "track": 0,
+      "link_audio": false
+    },
+    {
+      "source": "footage/sailing-sea.mp4",
+      "origin": "source",
+      "source_in_s": 0.3,
+      "source_out_s": 6.1,
+      "timeline_start_s": 19.25,
+      "track": 0,
+      "link_audio": false
+    },
+    {
+      "source": "footage/sunset-mountains.mp4",
+      "origin": "source",
+      "source_in_s": 0.5,
+      "source_out_s": 6.2,
+      "timeline_start_s": 25.05,
+      "track": 0,
+      "link_audio": false
+    },
+    {
+      "source": "footage/sunrise-costa-rica.mp4",
+      "origin": "source",
+      "source_in_s": 6.3,
+      "source_out_s": 9.75,
+      "timeline_start_s": 30.75,
+      "track": 0,
+      "link_audio": false
+    },
+    {
+      "source": "work/overlays/where-the-day-begins-word-captions/overlay.mov",
+      "origin": "generated",
+      "timeline_start_s": 0,
+      "track": 1,
+      "link_audio": false
+    },
+    {
+      "source": "work/overlays/the-long-way-opening-title/overlay.mov",
+      "origin": "generated",
+      "timeline_start_s": 0,
+      "track": 2,
+      "link_audio": false
+    },
+    {
+      "source": "work/overlays/where-will-you-begin-end-card/overlay.mov",
+      "origin": "generated",
+      "timeline_start_s": 30.8,
+      "track": 2,
+      "link_audio": false
+    },
+    {
+      "source": "work/audio/narration.wav",
+      "origin": "generated",
+      "media_type": "audio",
+      "track": 1,
+      "timeline_start_s": 0
+    },
+    {
+      "source": "work/audio/score.wav",
+      "origin": "generated",
+      "media_type": "audio",
+      "track": 2,
+      "timeline_start_s": 0
+    }
+  ]
+}

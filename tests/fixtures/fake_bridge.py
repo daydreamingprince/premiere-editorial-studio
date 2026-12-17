@@ -2,6 +2,7 @@
 """Minimal stdio JSON-RPC stand-in used only by unit tests for PremiereBridge."""
 import json, os, sys, time
 removed=0
+added={'video':0,'audio':0}
 for line in sys.stdin:
     line=line.strip()
     if not line: continue
@@ -29,8 +30,12 @@ for line in sys.stdin:
             elif tool=='get_sequence_structure': data=json.loads(os.environ.get('FAKE_STRUCTURE_JSON','{}')) or {'success':True,'data':{'videoTracks':[]}}
             elif tool=='list_sequence_tracks':
                 limit=int(os.environ.get('FAKE_REMOVE_COUNT','0')); key='FAKE_TRACKS_AFTER_REMOVE_JSON' if removed>=limit and limit>0 else 'FAKE_TRACKS_JSON'; data=json.loads(os.environ.get(key,'{}')) or {'success':True,'videoTracks':[],'audioTracks':[]}
+                for kind in ('video','audio'):
+                    tracks=data.setdefault(kind+'Tracks',[])
+                    for _ in range(added[kind]): tracks.append({'index':len(tracks),'clips':[]})
             elif tool=='remove_from_timeline': removed+=1; data={'success':True,'message':'Clip removed from timeline','clipId':tool_args.get('clipId')}
             elif tool=='add_to_timeline_batch': data=json.loads(os.environ.get('FAKE_BATCH_JSON','{}')) or {'success':True,'status':'success','placed':len(tool_args.get('clips',[])),'failed':0,'total':len(tool_args.get('clips',[])),'results':[{'index':i,'success':True} for i in range(len(tool_args.get('clips',[])))]}
+            elif tool=='add_track': added[tool_args.get('trackType')]=added.get(tool_args.get('trackType'),0)+1; data={'success':True,'message':'Track added'}
             elif tool=='save_project': data={'success':True,'message':'Project saved successfully'}
             else: data={'success':False,'error':'unknown fake tool '+str(tool)}
         else: data={'success':False,'error':'unknown tool'}

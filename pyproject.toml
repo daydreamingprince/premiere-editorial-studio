@@ -15,7 +15,7 @@ dependencies = []
 [project.optional-dependencies]
 dev = ["pytest>=8"]
 forge = ["Pillow>=10"]
-speech = ["faster-whisper>=1.0"]
+speech = ["faster-whisper>=1.0", "av<17"]
 
 [project.scripts]
 studio = "studio.cli:main"

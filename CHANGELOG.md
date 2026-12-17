@@ -1,5 +1,14 @@
 # Changelog
 
+## First delivered demo + live local speech — 2026-12-17
+
+- Delivered *The Long Way*, a real licensed-footage 34.16 s cinematic 16:9 demo through the complete studio: Coverr stock intake, synthetic narration, original procedural score, local faster-whisper transcription, phrase-aware captions + SRT/VTT, forged ProRes titles/end card, 12-placement Premiere assembly with readback, native export, measured QC, release packaging and Review Room v2.
+- Live-verified local ASR on approved tiny.en/base.en models (faster-whisper 1.2.1); pinned PyAV <17 for decoder compatibility. ASR recovered all 75 words from the final exported mix.
+- Added generated-origin transcription support, phrase-aware segment/clause caption grouping, balanced wrapping and optional sentence-case cues.
+- Extended assembly schema 2 with independent audio-only tracks, per-lane overlap checks and automatic creation of missing video/audio lanes on sparse scratch sequences.
+- Delivered release 2 at native 23.976 fps after catching and correcting 59.94 fps cadence inherited from the first seed clip; prior verified draft archived locally as release1/review v1.
+- Packaged final `.prproj` reopened from a relocated copy with zero offline media; packaged hash matched manifest.
+
 ## 0.1.0 — unreleased kernel preview (2026-12-17)
 
 - Added approved design, research evidence, quality bar, Reference 001 teardown and Premiere runtime due diligence.

@@ -29,6 +29,19 @@ class CaptionCompilerTests(unittest.TestCase):
         cues2 = build_caption_cues(words, max_words=1, min_duration_s=0.45, total_duration_s=2.0)
         self.assertEqual(cues2[-1]["end_s"], 0.75)
 
+    def test_phrase_aware_compilation_uses_asr_segments_and_balanced_clauses(self) -> None:
+        sentence = "But the mountain never asks you to be ready, it only asks for your first step."
+        words = []; t = 11.86
+        for token in sentence.split(): words.append({"word": token, "start_s": round(t, 3), "end_s": round(t + 0.18, 3)}); t += 0.2
+        cues = build_caption_cues(words, max_words=5, max_chars=40, min_duration_s=0.6, segments=[{"start_s": 11.86, "end_s": round(t, 3), "text": sentence}])
+        self.assertEqual([c["text"] for c in cues], ["But the mountain never", "asks you to be ready,", "it only asks", "for your first step."])
+        self.assertEqual(cues[0]["start_s"], 11.86); self.assertLess(cues[-1]["start_s"], cues[-1]["end_s"])
+        title = build_caption_cues(words, max_words=5, max_chars=40, min_duration_s=0.6, segments=[{"start_s": 11.86, "end_s": round(t, 3), "text": sentence}], capitalize=True)
+        self.assertEqual([c["text"] for c in title], ["But the mountain never", "Asks you to be ready,", "It only asks", "For your first step."])
+        legacy = build_caption_cues(words, max_words=5, max_chars=40)
+        self.assertNotEqual([c["text"] for c in legacy], [c["text"] for c in cues])
+        with self.assertRaises(ValidationError): build_caption_cues(words, segments=[{"start_s": 2.0, "end_s": 1.0}])
+
     def test_invalid_words_are_rejected(self) -> None:
         for words in [[], [{"word": "", "start_s": 0.0, "end_s": 0.1}], [{"word": "x", "start_s": -0.1, "end_s": 0.1}], [{"word": "x", "start_s": 0.5, "end_s": 0.3}], [{"word": "x", "start_s": "bad", "end_s": 0.3}]]:
             with self.subTest(words=words):

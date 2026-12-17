@@ -62,12 +62,13 @@ def transcribe_media(audio_path: Path | str, *, backend: Any = None, model_name:
     return {"schema_version": 1, "generated_at": utc_now(), "backend": "injected:faster-whisper-compatible" if injected else "faster-whisper", "model": model_name, "language": lang, "language_probability": lang_prob, "duration_s": float(getattr(info, "duration", 0.0) or 0.0), "words": words, "segments": segments, "notes": ["Word timings are model output, not ground truth. Review names, jargon and punctuation before publishing captions."]}
 
 
-def transcribe_project(ws: Workspace, project: str, audio_rel: str | Path, **options: Any) -> dict[str, Any]:
+def transcribe_project(ws: Workspace, project: str, audio_rel: str | Path, *, generated: bool = False, **options: Any) -> dict[str, Any]:
     audio_rel_path = Path(audio_rel)
-    if audio_rel_path.is_absolute() or ".." in audio_rel_path.parts: raise ValidationError(f"Audio path must be relative to unedited/{project}/.")
-    source_root = ws.source_dir(project); candidate = (source_root / audio_rel_path).resolve(strict=False)
-    if not candidate.is_relative_to(source_root.resolve()) or not candidate.is_file(): raise ValidationError(f"Audio file is missing or escapes unedited/{project}/: {audio_rel}")
+    root = ws.state_dir(project) if generated else ws.source_dir(project); label = f"project generated-assets folder (.studio/projects/{project}/)" if generated else f"unedited/{project}/"
+    if audio_rel_path.is_absolute() or ".." in audio_rel_path.parts: raise ValidationError(f"Audio path must be relative to {label}.")
+    root = root.resolve(strict=False); candidate = (root / audio_rel_path).resolve(strict=False)
+    if not candidate.is_relative_to(root) or not candidate.is_file(): raise ValidationError(f"Audio file is missing or escapes {label}: {audio_rel}")
     evidence = transcribe_media(candidate, **options)
-    evidence.update({"project": project, "source_audio": audio_rel_path.as_posix()})
+    evidence.update({"project": project, "source_audio": audio_rel_path.as_posix(), "origin": "generated" if generated else "source"})
     path = ws.state_dir(project) / "evidence" / "transcript.json"; atomic_write_json(path, evidence)
     return evidence
